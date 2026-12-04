@@ -110,4 +110,34 @@
   - Coordination needed with Vivek (DB-01/DB-02) for MongoDB model integration
   - Coordination needed with Vivek for JWT authentication on protected endpoints
 
+### [BE-04] — Medication Schedule API
+- **Date:** 2026-12-04
+- **Owner:** Karthik
+- **Branch:** `feature/backend`
+- **Commit:** `Uncommitted`
+- **Files Modified:**
+  - `backend/api/medications.py`
+- **Files Created:** none
+- **What Was Completed:**
+  - Updated medications blueprint with CRUD endpoints under `/api/medications/*`
+  - Added input validation (required `medication_name`, field whitelist of allowed fields)
+  - Added medication ID format validation using regex pattern `^med_[a-zA-Z0-9]+$`
+  - Added `strict_slashes=False` to all routes for trailing slash compatibility
+  - Added server-side error responses (400 validation, 404 not found, 405 method not allowed, 200 success)
+  - All endpoints include TODO comments for future MongoDB integration and JWT authentication
+  - Updated `create_app()` to set `app.config["STRICT_SLASHES"] = False` for consistent URL handling
+  - Registered `medications_bp` with `url_prefix="/api/medications"` in the app factory
+- **Verification & Tests:**
+  | Check | Command | Result |
+  | :--- | :--- | :--- |
+  | Unit / API / Build | `python -c "from backend.app import create_app; app = create_app(); print('App created successfully')"` | PASSED |
+  | Unit / API / Build | `python -c "from backend.app import create_app; app = create_app(); client = app.test_client(); r = client.get('/api/medications'); print(f'Status: {r.status_code}\\nBody: {r.get_json()}')"` | PASSED |
+  | Unit / API / Build | Comprehensive test of all 13 BE-04 endpoints (GET/POST/PUT/DELETE with/without trailing slash, validation, ID format, missing required field, invalid field) | PASSED |
+- **Notes / Decisions / Blockers:**
+  - BE-04 builds on BE-01 scaffold; no database integration yet
+  - Whitelist field validation prevents arbitrary field submission
+  - Medication ID format enforced via regex to ensure consistent API patterns
+  - Coordination needed with Vivek (DB-01/DB-02) for MongoDB model integration
+  - Coordination needed with Vivek for JWT authentication on protected endpoints
+
 *(No completed tasks recorded yet. Append verified entries below in chronological order.)*
