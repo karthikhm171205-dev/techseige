@@ -44,7 +44,7 @@
 ## 2026-12-04 — DB-02: Password Hashing and User Auth
 
 - **Branch:** `feature/database-auth`
-- **Commit:** Uncommitted
+- **Commit:** `6df8870`
 - **Files created:**
   - `backend/auth/__init__.py`
   - `backend/auth/passwords.py`
@@ -78,7 +78,7 @@
 ## 2026-12-04 — DB-03: JWT Lifecycle
 
 - **Branch:** `feature/database-auth`
-- **Commit:** Uncommitted
+- **Commit:** `6df8870`
 - **Files created:**
   - `backend/auth/tokens.py`
   - `backend/tests/test_tokens.py`

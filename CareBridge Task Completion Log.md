@@ -15,8 +15,8 @@
 | 2026-12-04 | BE-03 | Karthik | `feature/backend` | `96efca0` | PASSED | Patient profile CRUD API |
 | 2026-12-04 | BE-04 | Karthik | `feature/backend` | `Uncommitted` | PASSED | Medication schedule CRUD API |
 | 2026-12-04 | DB-01 | Vivek | `feature/database-auth` | `8add05f` | PASSED (unit) / NOT RUN (live Mongo) | MongoDB connection, schemas, validators and indexes |
-| 2026-12-04 | DB-02 | Vivek | `feature/database-auth` | `Uncommitted` | PASSED (unit/API) / NOT RUN (live Mongo) | Password hashing and register/login/me endpoints |
-| 2026-12-04 | DB-03 | Vivek | `feature/database-auth` | `Uncommitted` | PASSED (unit/API) | JWT creation, verification and expiry handling |
+| 2026-12-04 | DB-02 | Vivek | `feature/database-auth` | `6df8870` | PASSED (unit/API) / NOT RUN (live Mongo) | Password hashing and register/login/me endpoints |
+| 2026-12-04 | DB-03 | Vivek | `feature/database-auth` | `6df8870` | PASSED (unit/API) | JWT creation, verification and expiry handling |
 
 ---
 
@@ -259,7 +259,7 @@
 - **Date:** 2026-12-04
 - **Owner:** Vivek
 - **Branch:** `feature/database-auth`
-- **Commit:** `Uncommitted`
+- **Commit:** `6df8870`
 - **Files Created:**
   - `backend/auth/__init__.py`
   - `backend/auth/passwords.py`
@@ -294,7 +294,7 @@
 - **Date:** 2026-12-04
 - **Owner:** Vivek
 - **Branch:** `feature/database-auth`
-- **Commit:** `Uncommitted`
+- **Commit:** `6df8870`
 - **Files Created:**
   - `backend/auth/tokens.py`
   - `backend/tests/test_tokens.py`
