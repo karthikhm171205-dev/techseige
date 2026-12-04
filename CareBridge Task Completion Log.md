@@ -10,7 +10,7 @@
 
 | Date (YYYY-MM-DD) | Task ID | Owner | Branch | Commit Hash | Verification Status | Summary |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| 2026-12-04 | DB-01 | Vivek | `feature/database-auth` | Uncommitted | PASSED (unit) / NOT RUN (live Mongo) | MongoDB connection, schemas, validators and indexes |
+| 2026-12-04 | DB-01 | Vivek | `feature/database-auth` | `8add05f` | PASSED (unit) / NOT RUN (live Mongo) | MongoDB connection, schemas, validators and indexes |
 
 ---
 
@@ -46,7 +46,7 @@
 - **Date:** 2026-12-04
 - **Owner:** Vivek
 - **Branch:** `feature/database-auth`
-- **Commit:** Uncommitted
+- **Commit:** `8add05f`
 - **Files Created:**
   - `backend/database/__init__.py`
   - `backend/database/collections.py`

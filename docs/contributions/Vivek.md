@@ -6,7 +6,7 @@
 ## 2026-12-04 — DB-01: MongoDB Connection and Schema Design
 
 - **Branch:** `feature/database-auth`
-- **Commit:** Uncommitted
+- **Commit:** `8add05f`
 - **Files created:**
   - `backend/database/__init__.py`
   - `backend/database/collections.py`
