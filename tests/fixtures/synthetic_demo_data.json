@@ -1,0 +1,116 @@
+{
+  "description": "Synthetic CareBridge demo data for QA-06. Every person, condition, and record is invented; no real personal or medical data is present.",
+  "now": "2026-12-04T12:00:00Z",
+  "users": [
+    {
+      "id": "user_patient_demo",
+      "name": "Demo Patient",
+      "email": "patient.demo@example.test",
+      "role": "patient"
+    },
+    {
+      "id": "user_caregiver_demo",
+      "name": "Demo Caregiver",
+      "email": "caregiver.demo@example.test",
+      "role": "caregiver"
+    }
+  ],
+  "patients": [
+    {
+      "_id": "patient_demo_001",
+      "user_id": "user_patient_demo",
+      "full_name": "Demo Patient",
+      "date_of_birth": "1970-01-01",
+      "medical_history": [
+        {"condition": "Synthetic condition", "notes": "Demo record only"}
+      ],
+      "allergies": ["Synthetic allergy"]
+    }
+  ],
+  "caregiver_links": [
+    {
+      "_id": "link_demo_001",
+      "patient_user_id": "user_patient_demo",
+      "caregiver_user_id": "user_caregiver_demo",
+      "status": "active"
+    }
+  ],
+  "medications": [
+    {
+      "_id": "med_demo_001",
+      "patient_user_id": "user_patient_demo",
+      "name": "Demo Morning Tablet",
+      "dosage_text": "1 tablet",
+      "schedule_times": ["08:00"],
+      "start_date": "2026-12-01",
+      "timezone": "UTC",
+      "status": "active"
+    },
+    {
+      "_id": "med_demo_002",
+      "patient_user_id": "user_patient_demo",
+      "name": "Demo Evening Tablet",
+      "dosage_text": "1 tablet",
+      "schedule_times": ["18:00"],
+      "start_date": "2026-12-01",
+      "timezone": "America/New_York",
+      "status": "active"
+    },
+    {
+      "_id": "med_demo_003",
+      "patient_user_id": "user_patient_demo",
+      "name": "Demo Stopped Tablet",
+      "dosage_text": "1 tablet",
+      "schedule_times": ["09:00"],
+      "start_date": "2026-12-01",
+      "timezone": "UTC",
+      "status": "stopped"
+    }
+  ],
+  "appointments": [
+    {
+      "_id": "appt_demo_001",
+      "patient_user_id": "user_patient_demo",
+      "title": "Demo Check-up",
+      "scheduled_at": "2026-12-04T13:00:00Z",
+      "timezone": "UTC",
+      "status": "scheduled"
+    },
+    {
+      "_id": "appt_demo_002",
+      "patient_user_id": "user_patient_demo",
+      "title": "Demo Cancelled Visit",
+      "scheduled_at": "2026-12-04T15:00:00Z",
+      "timezone": "UTC",
+      "status": "cancelled"
+    }
+  ],
+  "care_plans": [
+    {
+      "_id": "plan_demo_001",
+      "patient_user_id": "user_patient_demo",
+      "title": "Demo Care Plan",
+      "status": "active"
+    }
+  ],
+  "follow_ups": [
+    {
+      "_id": "fu_demo_001",
+      "patient_user_id": "user_patient_demo",
+      "care_plan_id": "plan_demo_001",
+      "title": "Demo Pending Follow-up",
+      "due_at": "2026-12-04T11:30:00Z",
+      "timezone": "UTC",
+      "status": "pending"
+    },
+    {
+      "_id": "fu_demo_002",
+      "patient_user_id": "user_patient_demo",
+      "care_plan_id": "plan_demo_001",
+      "title": "Demo Completed Follow-up",
+      "due_at": "2026-12-04T10:00:00Z",
+      "timezone": "UTC",
+      "status": "completed"
+    }
+  ]
+}
