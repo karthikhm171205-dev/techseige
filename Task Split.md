@@ -61,13 +61,13 @@
 
 ## 4. Yashashree — Care Features & Integration Testing (`feature/care-reminders`)
 
-- [ ] **QA-01: Reminder Workflow Specification** — Define medication and appointment reminder evaluation rules (upcoming, due, overdue) and explicit time-zone handling.
-- [ ] **QA-02: Care-Plan & Follow-Up Logic** — Coordinate care-plan and follow-up status transitions with backend and frontend owners.
-- [ ] **QA-03: Reminder & Notification Evaluation** — Implement/verify reminder state evaluation and in-app notification generation logic.
-- [ ] **QA-04: Date & Time-Zone Edge Cases** — Test UTC/local time-zone serialization, upcoming/due/overdue transitions, and boundary timestamps.
-- [ ] **QA-05: End-to-End Integration Tests** — Create and run integration tests covering complete Patient and Caregiver user journeys across all four workstreams.
-- [ ] **QA-06: Synthetic Demo Data** — Prepare synthetic test/demo datasets (no real personal or medical data).
-- [ ] **QA-07: Bug Tracking & Test Report** — Maintain a factual bug list and verified test report (`PASSED` / `FAILED` / `SKIPPED` / `NOT RUN`).
+- [x] **QA-01: Reminder Workflow Specification** — Define medication and appointment reminder evaluation rules (upcoming, due, overdue) and explicit time-zone handling. → `docs/reminder-workflow.md`
+- [x] **QA-02: Care-Plan & Follow-Up Logic** — Coordinate care-plan and follow-up status transitions with backend and frontend owners. → `backend/care_workflow/follow_ups.py`, `tests/test_follow_ups.py`
+- [x] **QA-03: Reminder & Notification Evaluation** — Implement/verify reminder state evaluation and in-app notification generation logic. → `backend/care_workflow/reminders.py`, `tests/test_reminders.py`
+- [x] **QA-04: Date & Time-Zone Edge Cases** — Test UTC/local time-zone serialization, upcoming/due/overdue transitions, and boundary timestamps. → `tests/test_timezones.py`
+- [ ] **QA-05: End-to-End Integration Tests** — Create and run integration tests covering complete Patient and Caregiver user journeys across all four workstreams. **Partial:** workflow pipeline PASSED; full journey gated by `CAREBRIDGE_E2E=1` because auth/REST/DB are still stubs (B-02).
+- [x] **QA-06: Synthetic Demo Data** — Prepare synthetic test/demo datasets (no real personal or medical data). → `tests/fixtures/synthetic_demo_data.json`
+- [x] **QA-07: Bug Tracking & Test Report** — Maintain a factual bug list and verified test report (`PASSED` / `FAILED` / `SKIPPED` / `NOT RUN`). → `docs/test-report.md`
 
 ---
 

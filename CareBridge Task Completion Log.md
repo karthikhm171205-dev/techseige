@@ -164,4 +164,50 @@
   - Coordination needed with Vivek (DB-01/DB-02) for MongoDB model integration
   - Coordination needed with Vivek for JWT authentication on protected endpoints
 
-*(No completed tasks recorded yet. Append verified entries below in chronological order.)*
+### [QA-01..QA-07] — Care Reminder Workflow & Integration Testing
+- **Date:** 2026-12-04
+- **Owner:** Yashashree
+- **Branch:** `feature/care-reminders`
+- **Commit:** `Uncommitted`
+- **Files Created:**
+  - `backend/care_workflow/__init__.py`
+  - `backend/care_workflow/timeutil.py`
+  - `backend/care_workflow/reminders.py`
+  - `backend/care_workflow/follow_ups.py`
+  - `tests/__init__.py`
+  - `tests/requirements.txt`
+  - `tests/fixtures/synthetic_demo_data.json`
+  - `tests/test_reminders.py`
+  - `tests/test_follow_ups.py`
+  - `tests/test_timezones.py`
+  - `tests/test_integration_flows.py`
+  - `docs/reminder-workflow.md`
+  - `docs/test-report.md`
+  - `docs/contributions/Yashashree.md`
+- **Files Modified:**
+  - `Task Split.md` (QA status)
+  - `CareBridge Task Completion Log.md` (this entry)
+- **What Was Completed:**
+  - QA-01: documented upcoming/due/overdue rules, UTC storage, IANA zones, and DST policy.
+  - QA-02: implemented validated care-plan and follow-up status transitions with completion gating.
+  - QA-03: implemented reminder evaluation and in-app notification generation for medications, appointments, and follow-ups.
+  - QA-04: added boundary, serialization, DST-gap, and DST-overlap tests.
+  - QA-05: added workflow-level integration tests; full Patient/Caregiver journey is gated by `CAREBRIDGE_E2E=1` because the auth/REST/DB routes are still stubs.
+  - QA-06: added synthetic demo data with no real personal or medical information.
+  - QA-07: recorded the test report and bug list (B-01 to B-07).
+- **Verification & Tests:**
+  | Check | Command | Result |
+  | :--- | :--- | :--- |
+  | Unit tests (follow-ups) | `python -m unittest tests.test_follow_ups` | PASSED (14) |
+  | Unit tests (reminders) | `python -m unittest tests.test_reminders` | PASSED (17) |
+  | Unit tests (time zones) | `python -m unittest tests.test_timezones` | PASSED (13) |
+  | Integration tests | `python -m unittest tests.test_integration_flows` | PASSED (6, 1 skipped) |
+  | Full discovery | `python -m unittest discover -s tests -t . -v` | PASSED (50, 1 skipped) |
+- **Notes / Decisions / Blockers:**
+  - Reminder logic is pure Python with an explicit `now` argument; no MongoDB or Flask dependency.
+  - Defaults: 24-hour upcoming horizon, 1-hour due grace; boundaries inclusive.
+  - Open interface mismatches B-01 (notification `type`), B-03 (care-plan shape), and B-04 (patient `name`/`full_name`) need Karthik and Vivek to agree.
+  - B-02 blocks the full E2E journey: auth, patient, caregiver, medication, appointment, care-plan, and notification routes are still scaffold stubs.
+  - B-05: Windows needs `tzdata`; declared in `tests/requirements.txt`.
+
+*(Append verified entries below in chronological order.)*
