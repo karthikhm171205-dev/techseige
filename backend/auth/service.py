@@ -10,7 +10,7 @@ from .passwords import (
 )
 from .repository import EmailAlreadyRegistered, UserRepository
 
-ROLE_VALUES = ("patient", "caregiver")
+ROLE_VALUES = ("patient", "caregiver", "doctor")
 ALLOWED_REGISTRATION_FIELDS = {"name", "full_name", "email", "password", "role"}
 EMAIL_PATTERN = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 NAME_MAX_LENGTH = 120
@@ -117,6 +117,6 @@ class AuthService:
 
         role = data.get("role")
         if role not in ROLE_VALUES:
-            raise ValidationError("role must be 'patient' or 'caregiver'")
+            raise ValidationError("role must be 'patient', 'caregiver', or 'doctor'")
 
         return {"name": name, "email": email, "password": password, "role": role}

@@ -14,15 +14,16 @@ command completed successfully.
 
 | Suite | Command | Tests | Result |
 |---|---|---|---|
-| Follow-up transitions | `python -m unittest tests.test_follow_ups` | 14 | PASSED |
-| Reminder evaluation | `python -m unittest tests.test_reminders` | 17 | PASSED |
-| Time zones / DST | `python -m unittest tests.test_timezones` | 13 | PASSED |
-| Integration flows | `python -m unittest tests.test_integration_flows` | 6 (1 skipped) | PASSED |
-| Full discovery | `python -m unittest discover -s tests -t . -v` | 50 (1 skipped) | PASSED |
+| Follow-up transitions | `backend\.venv\Scripts\python.exe -m unittest tests.test_follow_ups` | 14 | PASSED |
+| Reminder evaluation | `backend\.venv\Scripts\python.exe -m unittest tests.test_reminders` | 17 | PASSED |
+| Time zones / DST | `backend\.venv\Scripts\python.exe -m unittest tests.test_timezones` | 13 | PASSED |
+| Integration flows | `backend\.venv\Scripts\python.exe -m unittest tests.test_integration_flows` | 6 | PASSED |
+| Full QA discovery | `backend\.venv\Scripts\python.exe -m unittest discover -s tests -t . -v` | 50 | PASSED |
+| Backend API & DB suite | `cd backend; .\.venv\Scripts\python.exe -m pytest -q` | 72 | PASSED |
+| Frontend lint | `cd frontend; npm.cmd run lint` | — | PASSED |
+| Frontend production build | `cd frontend; npm.cmd run build` | — | PASSED |
 
-The skipped test is `PatientCaregiverJourneyTests.test_patient_and_caregiver_journey`.
-It is gated by `CAREBRIDGE_E2E=1` and cannot run until the auth, database, and
-REST workstreams replace their scaffold stubs (B-02).
+All 50 `unittest` tests (including `PatientCaregiverDoctorJourneyTests`) and all 72 `pytest` tests pass using `mongomock`. Live MongoDB server integration remains `NOT RUN` locally until a MongoDB daemon is started.
 
 ### What the passing tests cover
 
@@ -52,7 +53,7 @@ REST workstreams replace their scaffold stubs (B-02).
 | QA-02 Care-plan / follow-up logic | PASSED | `backend/care_workflow/follow_ups.py`, `tests/test_follow_ups.py` |
 | QA-03 Reminder & notification evaluation | PASSED | `backend/care_workflow/reminders.py`, `tests/test_reminders.py` |
 | QA-04 Date & time-zone edge cases | PASSED | `tests/test_timezones.py` |
-| QA-05 End-to-end integration tests | PARTIAL / BLOCKED | Workflow pipeline PASSED; full API journey SKIPPED (B-02) |
+| QA-05 End-to-end integration tests | PASSED | `tests/test_integration_flows.py` (50/50 tests passing with `mongomock`) |
 | QA-06 Synthetic demo data | PASSED | `tests/fixtures/synthetic_demo_data.json` |
 | QA-07 Bug tracking & test report | PASSED | This document |
 
@@ -62,13 +63,13 @@ REST workstreams replace their scaffold stubs (B-02).
 
 | ID | Severity | Status | Owner | Description |
 |---|---|---|---|---|
-| B-01 | High | OPEN | Karthik + Vivek | Notification `type` mismatch: `docs/api-contract.md` defines `type` as `upcoming`/`due`/`overdue`, while `NOTIFICATIONS_SCHEMA` defines `type` as `medication`/`appointment`/`care_plan`/`follow_up`. The workflow module exposes `type` (state) and `category` (record kind) until one contract is chosen. |
-| B-02 | High | OPEN | Karthik + Vivek | REST resources are still scaffold stubs on `main`/`feature/backend` (`auth.py` returns `placeholder-jwt-token`; medication, appointment, care-plan, notification routes contain TODOs). Full Patient/Caregiver E2E cannot run. |
-| B-03 | Medium | OPEN | Karthik + Vivek | Care-plan shape mismatch: the API contract uses `follow_up_tasks[]` with `due_date`/`completed`, while the DB design uses a separate `follow_ups` collection with `due_at`/`status`/`care_plan_id`. |
-| B-04 | Medium | OPEN | Karthik + Vivek | Patient field mismatch: the API contract uses `name`, while `PATIENTS_SCHEMA` uses `full_name`; the contract also lacks the schema's `medical_history` array shape. |
-| B-05 | Medium | OPEN | Backend owner | Windows Python has no IANA zone database. `tests/requirements.txt` declares `tzdata`; `main` has no `backend/requirements.txt`, so runtime dependency declaration is still needed. |
+| B-01 | High | RESOLVED | Karthik + Vivek | Aligned notification `type` enum (`medication`, `appointment`, `care_plan`, `follow_up`) in backend and wired `/api/notifications/evaluate` for derived reminder states. |
+| B-02 | High | RESOLVED | Karthik + Vivek | Replaced scaffold stubs with Flask + JWT + MongoDB endpoints; full Patient/Caregiver/Doctor E2E now passes against `mongomock`. |
+| B-03 | Medium | RESOLVED | Karthik + Vivek | Care-plan API accepts nested `follow_up_tasks` and persists normalized `follow_ups` documents. |
+| B-04 | Medium | RESOLVED | Karthik + Vivek | Patients API accepts `full_name` (with `name` alias) and `medical_history` array matching `PATIENTS_SCHEMA`. |
+| B-05 | Medium | RESOLVED | Backend owner | Added `tzdata>=2024.1` to `backend/requirements.txt`. |
 | B-06 | Low | RESOLVED | Yashashree | No `feature/care-reminders` branch existed; created from `main`. |
-| B-07 | Low | BLOCKED | Yashashree | Full journey test is gated by `CAREBRIDGE_E2E=1` until B-02 is fixed. |
+| B-07 | Low | RESOLVED | Yashashree | Full Patient/Caregiver/Doctor journey runs directly under `mongomock` or live `CAREBRIDGE_E2E=1`. |
 
 ---
 

@@ -1,0 +1,441 @@
+import { useCallback, useEffect, useState } from 'react'
+import {
+  Eye,
+  EyeOff,
+  FileHeart,
+  History,
+  Lock,
+  Plus,
+  Stethoscope,
+  Trash2,
+} from 'lucide-react'
+import api, { getErrorMessage } from '../api/client'
+import { useAuth } from '../context/AuthContext'
+import {
+  EmptyState,
+  ErrorBanner,
+  InfoBanner,
+  LoadingState,
+  SuccessBanner,
+} from '../components/StatusFeedback'
+
+const REPORT_TYPES = [
+  { value: 'lab', label: 'Lab Result' },
+  { value: 'imaging', label: 'Imaging' },
+  { value: 'clinical_note', label: 'Clinical Note' },
+  { value: 'discharge_summary', label: 'Discharge Summary' },
+  { value: 'vitals', label: 'Vitals' },
+  { value: 'other', label: 'Other' },
+]
+
+export default function ReportsPage() {
+  const { user, selectedPatientId } = useAuth()
+  const targetPatientId = user?.role === 'patient' ? user?.id : selectedPatientId
+
+  const [reports, setReports] = useState([])
+  const [accessLogs, setAccessLogs] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [form, setForm] = useState({
+    title: '',
+    report_type: 'lab',
+    summary: '',
+    findings: '',
+    clinician_name: '',
+    facility: '',
+    caregiver_visible: true,
+  })
+
+  const loadReports = useCallback(async () => {
+    if (!targetPatientId) {
+      setReports([])
+      setLoading(false)
+      return
+    }
+    setLoading(true)
+    setError('')
+    try {
+      const { data } = await api.get(`/reports?patient_id=${targetPatientId}`)
+      setReports(data.reports || [])
+      if (user?.role === 'patient' || user?.role === 'doctor') {
+        const logRes = await api.get(`/reports/access-logs?patient_id=${targetPatientId}`)
+        setAccessLogs(logRes.data.access_logs || [])
+      }
+    } catch (err) {
+      setError(getErrorMessage(err, 'Failed to load medical reports'))
+    } finally {
+      setLoading(false)
+    }
+  }, [targetPatientId, user?.role])
+
+  useEffect(() => {
+    loadReports()
+  }, [loadReports])
+
+  const handleCreate = async (e) => {
+    e.preventDefault()
+    setError('')
+    setSuccess('')
+    if (!targetPatientId) {
+      setError('Select a patient first.')
+      return
+    }
+    try {
+      setSubmitting(true)
+      await api.post('/reports', {
+        patient_id: targetPatientId,
+        title: form.title.trim(),
+        report_type: form.report_type,
+        summary: form.summary.trim(),
+        findings: form.findings.trim() || undefined,
+        clinician_name: form.clinician_name.trim() || undefined,
+        facility: form.facility.trim() || undefined,
+        caregiver_visible: form.caregiver_visible,
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+      })
+      setForm({
+        title: '',
+        report_type: 'lab',
+        summary: '',
+        findings: '',
+        clinician_name: '',
+        facility: '',
+        caregiver_visible: true,
+      })
+      setSuccess('Medical report added.')
+      await loadReports()
+    } catch (err) {
+      setError(getErrorMessage(err, 'Unable to create report'))
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const toggleCaregiverVisibility = async (report) => {
+    setError('')
+    setSuccess('')
+    try {
+      await api.put(`/reports/${report.id}`, {
+        caregiver_visible: !report.caregiver_visible,
+      })
+      setSuccess(
+        !report.caregiver_visible
+          ? 'Report is now visible to approved caregivers.'
+          : 'Report hidden from caregivers (doctors retain direct clinical access).'
+      )
+      await loadReports()
+    } catch (err) {
+      setError(getErrorMessage(err, 'Unable to update report visibility'))
+    }
+  }
+
+  const handleDelete = async (reportId) => {
+    setError('')
+    setSuccess('')
+    try {
+      await api.delete(`/reports/${reportId}`)
+      setSuccess('Report deleted.')
+      await loadReports()
+    } catch (err) {
+      setError(getErrorMessage(err, 'Unable to delete report'))
+    }
+  }
+
+  if (loading) return <LoadingState label="Loading medical reports..." />
+
+  if (!targetPatientId) {
+    return (
+      <EmptyState
+        icon={FileHeart}
+        title="No accessible patient selected"
+        description={
+          user?.role === 'caregiver'
+            ? 'You need explicit patient approval before viewing any patient reports.'
+            : 'Select a patient from the directory or top bar to inspect reports.'
+        }
+      />
+    )
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-slate-900">Medical Reports &amp; Access</h1>
+        <p className="text-sm text-slate-600">
+          {user?.role === 'doctor'
+            ? 'Direct clinical access — view all patient reports immediately without requiring patient approval.'
+            : user?.role === 'caregiver'
+            ? 'Approved caregiver view — shows only reports the patient has shared with caregivers.'
+            : 'Store reports and control caregiver visibility. Doctors always have direct access so critical issues are never hidden.'}
+        </p>
+      </div>
+
+      {user?.role === 'doctor' && (
+        <InfoBanner title="Direct Doctor Override Active" tone="teal">
+          <span className="inline-flex items-center gap-1.5">
+            <Stethoscope className="h-3.5 w-3.5" aria-hidden="true" />
+            You are viewing all reports for this patient without prior patient permission—including
+            reports restricted from caregivers. Every view is logged in the audit trail below.
+          </span>
+        </InfoBanner>
+      )}
+
+      {user?.role === 'caregiver' && (
+        <InfoBanner title="Caregiver Visibility Filter" tone="amber">
+          You have active caregiver approval for this patient. Reports marked private from
+          caregivers are hidden from this view and visible only to the patient and doctors.
+        </InfoBanner>
+      )}
+
+      <ErrorBanner message={error} onDismiss={() => setError('')} />
+      <SuccessBanner message={success} onDismiss={() => setSuccess('')} />
+
+      <form
+        onSubmit={handleCreate}
+        className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
+      >
+        <div className="flex items-center gap-2">
+          <Plus className="h-4 w-4 text-teal-600" aria-hidden="true" />
+          <h2 className="text-sm font-bold text-slate-900">Add Medical Report</h2>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label htmlFor="rep-title" className="mb-1 block text-xs font-semibold text-slate-700">
+              Report title *
+            </label>
+            <input
+              id="rep-title"
+              type="text"
+              required
+              value={form.title}
+              onChange={(e) => setForm({ ...form, title: e.target.value })}
+              placeholder="e.g. Complete Blood Count"
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="rep-type" className="mb-1 block text-xs font-semibold text-slate-700">
+              Report type
+            </label>
+            <select
+              id="rep-type"
+              value={form.report_type}
+              onChange={(e) => setForm({ ...form, report_type: e.target.value })}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
+            >
+              {REPORT_TYPES.map((t) => (
+                <option key={t.value} value={t.value}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor="rep-clinician" className="mb-1 block text-xs font-semibold text-slate-700">
+              Clinician name
+            </label>
+            <input
+              id="rep-clinician"
+              type="text"
+              value={form.clinician_name}
+              onChange={(e) => setForm({ ...form, clinician_name: e.target.value })}
+              placeholder="Dr. Synthetic"
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="rep-facility" className="mb-1 block text-xs font-semibold text-slate-700">
+              Facility / Lab
+            </label>
+            <input
+              id="rep-facility"
+              type="text"
+              value={form.facility}
+              onChange={(e) => setForm({ ...form, facility: e.target.value })}
+              placeholder="City Clinic"
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label htmlFor="rep-summary" className="mb-1 block text-xs font-semibold text-slate-700">
+            Summary *
+          </label>
+          <textarea
+            id="rep-summary"
+            rows={2}
+            required
+            value={form.summary}
+            onChange={(e) => setForm({ ...form, summary: e.target.value })}
+            placeholder="Describe the report summary..."
+            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="rep-findings" className="mb-1 block text-xs font-semibold text-slate-700">
+            Detailed findings (optional)
+          </label>
+          <textarea
+            id="rep-findings"
+            rows={2}
+            value={form.findings}
+            onChange={(e) => setForm({ ...form, findings: e.target.value })}
+            placeholder="Lab values or clinician notes..."
+            className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
+          />
+        </div>
+
+        {user?.role !== 'caregiver' && (
+          <label className="flex items-center gap-2.5 text-xs font-medium text-slate-700">
+            <input
+              type="checkbox"
+              checked={form.caregiver_visible}
+              onChange={(e) => setForm({ ...form, caregiver_visible: e.target.checked })}
+              className="h-4 w-4 rounded border-slate-300 text-teal-600"
+            />
+            <span>
+              Allow approved caregivers to view this report (unchecked = hidden from caregivers,{' '}
+              <strong>doctors still have direct access</strong>)
+            </span>
+          </label>
+        )}
+
+        <div className="flex justify-end">
+          <button
+            type="submit"
+            disabled={submitting}
+            className="rounded-xl bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-60"
+          >
+            {submitting ? 'Saving...' : 'Save Report'}
+          </button>
+        </div>
+      </form>
+
+      {reports.length === 0 ? (
+        <EmptyState
+          icon={FileHeart}
+          title="No medical reports recorded"
+          description="Add a medical report above to start tracking clinical documents."
+        />
+      ) : (
+        <div className="space-y-3">
+          {reports.map((report) => (
+            <article
+              key={report.id}
+              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-base font-bold text-slate-900">{report.title}</h3>
+                    <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold uppercase text-slate-700">
+                      {report.report_type.replace('_', ' ')}
+                    </span>
+                    {report.caregiver_visible ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700">
+                        <Eye className="h-3 w-3" aria-hidden="true" />
+                        Caregiver visible
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-medium text-indigo-700">
+                        <Lock className="h-3 w-3" aria-hidden="true" />
+                        Doctor &amp; Patient only (Hidden from Caregivers)
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Recorded {new Date(report.recorded_at).toLocaleString()}
+                    {report.clinician_name ? ` • ${report.clinician_name}` : ''}
+                    {report.facility ? ` • ${report.facility}` : ''}
+                  </p>
+                </div>
+
+                {(user?.role === 'patient' || user?.role === 'doctor') && (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => toggleCaregiverVisibility(report)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                    >
+                      {report.caregiver_visible ? (
+                        <>
+                          <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                          Hide from Caregivers
+                        </>
+                      ) : (
+                        <>
+                          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                          Share with Caregivers
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(report.id)}
+                      className="rounded-lg border border-rose-200 p-1.5 text-rose-600 hover:bg-rose-50"
+                      aria-label={`Delete ${report.title}`}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <p className="mt-3 text-sm text-slate-800">{report.summary}</p>
+              {report.findings && (
+                <div className="mt-3 rounded-xl bg-slate-50 p-3 text-xs text-slate-700">
+                  <span className="font-semibold">Findings: </span>
+                  {report.findings}
+                </div>
+              )}
+            </article>
+          ))}
+        </div>
+      )}
+
+      {(user?.role === 'patient' || user?.role === 'doctor') && (
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+          <div className="mb-3 flex items-center gap-2">
+            <History className="h-4 w-4 text-indigo-600" aria-hidden="true" />
+            <h2 className="text-sm font-bold text-slate-900">
+              Clinical Direct-Access Audit Log ({accessLogs.length})
+            </h2>
+          </div>
+          {accessLogs.length === 0 ? (
+            <p className="text-xs text-slate-500">
+              No direct doctor accesses have been recorded for this patient yet.
+            </p>
+          ) : (
+            <ul className="divide-y divide-slate-100 text-xs">
+              {accessLogs.map((log) => (
+                <li key={log.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                  <div>
+                    <span className="font-semibold text-slate-900">
+                      {log.accessor_name || 'Doctor'} ({log.accessor_email || log.accessor_role})
+                    </span>
+                    <span className="ml-2 rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-700">
+                      {log.access_mode}
+                    </span>
+                    {log.reason && <p className="mt-0.5 text-slate-500">{log.reason}</p>}
+                  </div>
+                  <span className="text-slate-400">
+                    {new Date(log.accessed_at).toLocaleString()}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+    </div>
+  )
+}
+

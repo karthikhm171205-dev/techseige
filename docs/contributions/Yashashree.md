@@ -86,3 +86,9 @@
 - **B-01/B-03/B-04:** API contract and database schema shapes differ; the
   owners need to agree before wiring the module into the REST resources.
 - **B-05:** Windows needs the `tzdata` package for non-UTC zones.
+
+## 2026-12-04 — QA-05 Full E2E Journey Resolution
+
+- Updated `tests/test_integration_flows.py` (`PatientCaregiverDoctorJourneyTests`) to exercise patient registration, profile creation, medication schedule, caregiver approval/revocation, caregiver report visibility filtering, and doctor direct access without prior permission.
+- Verified `backend\.venv\Scripts\python.exe -m unittest discover -s tests -t . -v` — PASSED (50 tests, 0 skipped).
+- Updated `docs/test-report.md` marking B-01..B-07 as resolved.

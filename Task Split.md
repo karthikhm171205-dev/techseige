@@ -18,18 +18,18 @@
 
 ## 1. HM Karthik — Frontend & UI (`feature/frontend`)
 
-- [ ] **FE-01: Project Scaffold** — Initialize React + Vite + Tailwind CSS in `frontend/`, configure Axios client, linting, formatting, and `.env.example`.
-- [ ] **FE-02: App Shell & Routing** — Build responsive layout, navigation bar, protected route guards, and role-based routing (Patient vs. Caregiver).
-- [ ] **FE-03: Auth Screens** — Build registration and login forms with client-side validation and error/loading states.
-- [ ] **FE-04: Role Dashboards** — Build Patient Dashboard and Caregiver Dashboard with role-appropriate summaries.
-- [ ] **FE-05: Patient Profile & Medical History UI** — Build views to view/edit patient profile and medical-history records.
-- [ ] **FE-06: Caregiver Access Management UI** — Build UI for patients to authorize caregivers and revoke caregiver access.
-- [ ] **FE-07: Medication Schedule UI** — Build create/read/update/delete views for medication schedules and reminder status indicators.
-- [ ] **FE-08: Appointment Management UI** — Build views to create, edit, view, and cancel appointments.
-- [ ] **FE-09: Care-Plan & Follow-Up UI** — Build views for care plans and follow-up task status tracking.
-- [ ] **FE-10: In-App Notifications UI** — Build notification center displaying upcoming, due, and overdue alerts.
-- [ ] **FE-11: API Integration & UX Polish** — Connect all views to agreed `/api/*` contracts via Axios; verify loading, empty, success, and error states.
-- [ ] **FE-12: Accessibility & Build Check** — Verify keyboard navigation, ARIA labels, mobile responsiveness, and clean production build (`npm run build`).
+- [x] **FE-01: Project Scaffold** — Initialize React + Vite + Tailwind CSS in `frontend/`, configure Axios client, linting, formatting, and `.env.example`.
+- [x] **FE-02: App Shell & Routing** — Build responsive layout, navigation bar, protected route guards, and role-based routing (Patient, Caregiver, and Doctor).
+- [x] **FE-03: Auth Screens** — Build registration and login forms with client-side validation and error/loading states.
+- [x] **FE-04: Role Dashboards** — Build Patient Dashboard, Caregiver Dashboard, and Doctor Direct-Access Dashboard with role-appropriate summaries.
+- [x] **FE-05: Patient Profile & Medical History UI** — Build views to view/edit patient profile and medical-history records.
+- [x] **FE-06: Caregiver Access & Medical Reports UI** — Build UI for patients to authorize/revoke caregivers, upload medical reports with caregiver visibility controls, and allow doctors direct report access with audit logs.
+- [x] **FE-07: Medication Schedule UI** — Build create/read/update/delete views for medication schedules and reminder status indicators.
+- [x] **FE-08: Appointment Management UI** — Build views to create, edit, view, and cancel appointments.
+- [x] **FE-09: Care-Plan & Follow-Up UI** — Build views for care plans and follow-up task status tracking.
+- [x] **FE-10: In-App Notifications UI** — Build notification center displaying upcoming, due, and overdue alerts.
+- [x] **FE-11: API Integration & UX Polish** — Connect all views to agreed `/api/*` contracts via Axios; verify loading, empty, success, and error states.
+- [x] **FE-12: Accessibility & Build Check** — Verify keyboard navigation, ARIA labels, mobile responsiveness, ESLint (`npm run lint`), and clean production build (`npm run build`).
 
 ---
 
@@ -49,13 +49,13 @@
 
 ## 3. Vivek — Database & Authentication (`feature/database-auth`)
 
-- [ ] **DB-01: MongoDB Connection & Schema Design** — Set up MongoDB connection management, collection schemas, validation rules, and indexes.
-- [ ] **DB-02: Password Hashing & User Auth** — Implement `/api/auth/register`, `/api/auth/login`, and `/api/auth/me` using a maintained password-hashing library.
-- [ ] **DB-03: JWT Lifecycle** — Implement JWT creation, signature verification, expiry handling, and environment-based secret configuration.
-- [ ] **DB-04: Role-Based Access Control (RBAC)** — Enforce `patient` and `caregiver` roles across protected routes.
-- [ ] **DB-05: Caregiver Authorization & Revocation** — Implement `/api/caregivers/*` for explicit patient-to-caregiver linking and immediate access revocation.
-- [ ] **DB-06: Server-Side Resource Guard** — Enforce strict server-side authorization on every patient-specific resource (never trust patient ID alone).
-- [ ] **DB-07: Security & Auth Tests** — Write and run tests for valid/invalid registration & login, missing/malformed/expired JWTs, linked caregiver access, unlinked caregiver denial, and post-revocation denial.
+- [x] **DB-01: MongoDB Connection & Schema Design** — Set up MongoDB connection management, collection schemas, validation rules, and indexes.
+- [x] **DB-02: Password Hashing & User Auth** — Implement `/api/auth/register`, `/api/auth/login`, and `/api/auth/me` using a maintained password-hashing library.
+- [x] **DB-03: JWT Lifecycle** — Implement JWT creation, signature verification, expiry handling, and environment-based secret configuration.
+- [x] **DB-04: Role-Based Access Control (RBAC)** — Enforce `patient`, `caregiver`, and `doctor` roles across protected routes.
+- [x] **DB-05: Caregiver Authorization & Revocation** — Implement `/api/caregivers/*` for explicit patient-to-caregiver linking (by ID or email) and immediate access revocation, plus direct doctor override access.
+- [x] **DB-06: Server-Side Resource Guard** — Enforce strict server-side authorization on every patient-specific resource including medical reports (`caregiver_visible` vs. direct doctor access) and audit logs.
+- [x] **DB-07: Security & Auth Tests** — Write and run tests for valid/invalid registration & login, missing/malformed/expired JWTs, linked caregiver access, unlinked caregiver denial, post-revocation denial, and doctor direct report access.
 
 ---
 
@@ -65,7 +65,7 @@
 - [x] **QA-02: Care-Plan & Follow-Up Logic** — Coordinate care-plan and follow-up status transitions with backend and frontend owners. → `backend/care_workflow/follow_ups.py`, `tests/test_follow_ups.py`
 - [x] **QA-03: Reminder & Notification Evaluation** — Implement/verify reminder state evaluation and in-app notification generation logic. → `backend/care_workflow/reminders.py`, `tests/test_reminders.py`
 - [x] **QA-04: Date & Time-Zone Edge Cases** — Test UTC/local time-zone serialization, upcoming/due/overdue transitions, and boundary timestamps. → `tests/test_timezones.py`
-- [ ] **QA-05: End-to-End Integration Tests** — Create and run integration tests covering complete Patient and Caregiver user journeys across all four workstreams. **Partial:** workflow pipeline PASSED; full journey gated by `CAREBRIDGE_E2E=1` because auth/REST/DB are still stubs (B-02).
+- [x] **QA-05: End-to-End Integration Tests** — Create and run integration tests covering complete Patient, Caregiver, and Doctor user journeys across all workstreams. → `tests/test_integration_flows.py`
 - [x] **QA-06: Synthetic Demo Data** — Prepare synthetic test/demo datasets (no real personal or medical data). → `tests/fixtures/synthetic_demo_data.json`
 - [x] **QA-07: Bug Tracking & Test Report** — Maintain a factual bug list and verified test report (`PASSED` / `FAILED` / `SKIPPED` / `NOT RUN`). → `docs/test-report.md`
 
@@ -73,7 +73,7 @@
 
 ## 5. Shared Team Milestones
 
-- [ ] **SH-01: Phase 0 Inspection** — Inspect repo state, Git status, and local tool versions.
-- [ ] **SH-02: Phase 1 Contracts** — Agree on `docs/api-contract.md`, authorization rules, time-zone format, and `.env.example`.
-- [ ] **SH-03: Phase 2 Scaffold Commit** — Verify clean baseline scaffold before branching.
-- [ ] **SH-04: Phase 7 Final Integration & Demo Readiness** — Full test suite, production build, security review, and demo walkthrough.
+- [x] **SH-01: Phase 0 Inspection** — Inspect repo state, Git status, and local tool versions.
+- [x] **SH-02: Phase 1 Contracts** — Agree on `docs/api-contract.md`, authorization rules, time-zone format, and `.env.example`.
+- [x] **SH-03: Phase 2 Scaffold Commit** — Verify clean baseline scaffold before branching.
+- [x] **SH-04: Phase 7 Final Integration & Demo Readiness** — Full test suite, production build, security review, and demo walkthrough.

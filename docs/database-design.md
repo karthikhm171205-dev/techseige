@@ -40,7 +40,7 @@ reminder workflow (QA-03).
 
 | Collection | Purpose | Key references |
 | :--- | :--- | :--- |
-| `users` | Login identity and role (`patient` or `caregiver`). | — |
+| `users` | Login identity and role (`patient`, `caregiver`, or `doctor`). | — |
 | `patients` | Patient profile and medical-history records. | `user_id` → `users._id` |
 | `caregiver_links` | Explicit patient-to-caregiver authorization and revocation. | `patient_user_id`, `caregiver_user_id`, `granted_by`, `revoked_by` → `users._id` |
 | `medications` | Patient medication schedule records (clinician-supplied text only). | `patient_user_id`, `created_by` → `users._id` |
@@ -48,12 +48,14 @@ reminder workflow (QA-03).
 | `care_plans` | Care-plan records and status. | `patient_user_id`, `created_by` → `users._id` |
 | `follow_ups` | Follow-up tasks belonging to a care plan. | `patient_user_id`, `care_plan_id`, `created_by` → `users._id` |
 | `notifications` | In-app notifications for a recipient. | `user_id`, `patient_user_id`, `related_id` → `users._id` |
+| `reports` | Patient medical reports with `caregiver_visible` flag (doctors always have direct access). | `patient_user_id`, `created_by` → `users._id` |
+| `access_logs` | Audit trail recording direct doctor override accesses and caregiver reads. | `patient_user_id`, `accessor_user_id` → `users._id` |
 
 ### Validation behavior
 
 - Collections use `validationLevel: "strict"` and `validationAction: "error"`.
 - `additionalProperties: false` rejects unknown fields, including medical-advice fields.
-- Roles are limited to `patient` and `caregiver`.
+- Roles are limited to `patient`, `caregiver`, and `doctor`.
 - Caregiver links use `active` / `revoked`; revocation records `revoked_at` and `revoked_by`.
 - Medication records contain only supplied text (`dosage_text`, `frequency_text`,
   `instructions`). No diagnosis, dosage calculation or recommendation fields exist.

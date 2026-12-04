@@ -50,6 +50,7 @@ def _iso(value):
 def serialize_user(doc):
     return {
         "id": oid_str(doc["_id"]),
+        "name": doc.get("full_name"),
         "full_name": doc.get("full_name"),
         "email": doc.get("email"),
         "role": doc.get("role"),
@@ -157,14 +158,55 @@ def serialize_notification(doc):
     }
 
 
+def serialize_report(doc):
+    caregiver_visible = bool(doc.get("caregiver_visible", True))
+    return {
+        "id": oid_str(doc["_id"]),
+        "patient_id": oid_str(doc.get("patient_user_id")),
+        "title": doc.get("title"),
+        "report_type": doc.get("report_type"),
+        "summary": doc.get("summary"),
+        "findings": doc.get("findings"),
+        "clinician_name": doc.get("clinician_name"),
+        "facility": doc.get("facility"),
+        "recorded_at": _iso(doc.get("recorded_at")),
+        "timezone": doc.get("timezone"),
+        "caregiver_visible": caregiver_visible,
+        "hide_from_caregivers": not caregiver_visible,
+        "notes": doc.get("notes"),
+        "created_by": oid_str(doc.get("created_by")),
+        "created_at": _iso(doc.get("created_at")),
+        "updated_at": _iso(doc.get("updated_at")),
+    }
+
+
+def serialize_access_log(doc, accessor=None):
+    return {
+        "id": oid_str(doc["_id"]),
+        "patient_id": oid_str(doc.get("patient_user_id")),
+        "accessor_id": oid_str(doc.get("accessor_user_id")),
+        "accessor_name": accessor.get("full_name") if accessor else doc.get("accessor_name"),
+        "accessor_email": accessor.get("email") if accessor else doc.get("accessor_email"),
+        "accessor_role": doc.get("accessor_role"),
+        "resource_type": doc.get("resource_type"),
+        "resource_id": oid_str(doc.get("resource_id")),
+        "access_mode": doc.get("access_mode"),
+        "reason": doc.get("reason"),
+        "accessed_at": _iso(doc.get("accessed_at")),
+    }
+
+
 def can_access_patient(user, patient_user_id):
-    """True when ``user`` is the patient or an active caregiver for them."""
+    """True when ``user`` is the patient, a doctor (direct access), or an active caregiver."""
     patient_id = object_id(patient_user_id)
     if user is None or patient_id is None:
         return False
     if user["_id"] == patient_id:
         return True
-    if user.get("role") != "caregiver":
+    role = user.get("role")
+    if role == "doctor":
+        return True
+    if role != "caregiver":
         return False
     link = get_db().caregiver_links.find_one(
         {
@@ -176,10 +218,37 @@ def can_access_patient(user, patient_user_id):
     return link is not None
 
 
+def can_access_report(user, report_doc):
+    """Enforce report-level visibility: doctors always see reports; caregivers need active link and caregiver_visible."""
+    if user is None or report_doc is None:
+        return False
+    patient_id = report_doc.get("patient_user_id")
+    if not can_access_patient(user, patient_id):
+        return False
+    role = user.get("role")
+    if role in ("patient", "doctor"):
+        return True
+    if role == "caregiver":
+        return bool(report_doc.get("caregiver_visible", True))
+    return False
+
+
 def accessible_patient_ids(user):
     """Patient user ids the current user may read."""
-    if user.get("role") == "patient":
+    role = user.get("role")
+    if role == "patient":
         return [user["_id"]]
+    if role == "doctor":
+        db = get_db()
+        user_docs = db.users.find({"role": "patient", "is_active": True}, {"_id": 1})
+        ids = [doc["_id"] for doc in user_docs]
+        seen = set(ids)
+        for profile in db.patients.find({}, {"user_id": 1}):
+            pid = profile.get("user_id")
+            if pid is not None and pid not in seen:
+                ids.append(pid)
+                seen.add(pid)
+        return ids
     links = get_db().caregiver_links.find(
         {"caregiver_user_id": user["_id"], "status": "active"}
     )
@@ -194,3 +263,32 @@ def resolve_patient_scope(user, requested):
             return None
         return [patient_id]
     return accessible_patient_ids(user)
+
+
+def record_access_log(user, patient_user_id, resource_type, resource_id=None, reason=None):
+    """Record an audit log entry when a doctor or caregiver accesses patient data."""
+    patient_id = object_id(patient_user_id)
+    if user is None or patient_id is None:
+        return None
+    role = user.get("role")
+    if user["_id"] == patient_id:
+        mode = "self"
+    elif role == "doctor":
+        mode = "direct_doctor_override"
+    else:
+        mode = "explicit_caregiver_link"
+
+    doc = {
+        "patient_user_id": patient_id,
+        "accessor_user_id": user["_id"],
+        "accessor_role": role,
+        "resource_type": resource_type,
+        "access_mode": mode,
+        "accessed_at": utcnow(),
+    }
+    res_oid = object_id(resource_id) if resource_id is not None else None
+    if res_oid is not None:
+        doc["resource_id"] = res_oid
+    if reason:
+        doc["reason"] = str(reason)[:500]
+    return get_db().access_logs.insert_one(doc).inserted_id

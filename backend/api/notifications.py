@@ -13,11 +13,13 @@ from api.common import (
     unknown_fields,
     valid_timezone,
 )
+from care_workflow.reminders import generate_notifications
 from repo import (
     can_access_patient,
     get_db,
     object_id,
     oid_str,
+    resolve_patient_scope,
     serialize_notification,
     utcnow,
 )
@@ -269,5 +271,51 @@ def dismiss_notification(notification_id):
         {
             "message": "Notification dismissed successfully",
             "notification_id": oid_str(target),
+        }
+    ), 200
+
+
+@notifications_bp.route("/evaluate", methods=["POST"], strict_slashes=False)
+@auth_required
+def evaluate_reminders():
+    """Evaluate upcoming, due, and overdue reminders across accessible patients."""
+    user = current_user()
+    data = body() or {}
+    requested = data.get("patient_id") or request.args.get("patient_id")
+    ids = resolve_patient_scope(user, requested)
+    if ids is None:
+        return forbidden()
+
+    now_raw = data.get("now")
+    if now_raw:
+        now = instant(now_raw)
+        if now is None:
+            return bad_request("now must be an ISO 8601 date-time")
+    else:
+        now = utcnow()
+
+    db = get_db()
+    all_reminders = []
+    for pid in ids:
+        meds = list(db.medications.find({"patient_user_id": pid}))
+        appts = list(db.appointments.find({"patient_user_id": pid}))
+        follow_ups = list(db.follow_ups.find({"patient_user_id": pid}))
+        items = generate_notifications(
+            {
+                "medications": meds,
+                "appointments": appts,
+                "follow_ups": follow_ups,
+            },
+            now,
+        )
+        for item in items:
+            item["patient_id"] = oid_str(pid)
+        all_reminders.extend(items)
+
+    return jsonify(
+        {
+            "message": "Reminders evaluated",
+            "reminders": all_reminders,
+            "count": len(all_reminders),
         }
     ), 200

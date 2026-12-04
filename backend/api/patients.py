@@ -17,6 +17,7 @@ from repo import (
     get_db,
     object_id,
     oid_str,
+    record_access_log,
     serialize_patient,
     utcnow,
 )
@@ -126,6 +127,46 @@ def create_patient():
     ), 201
 
 
+@patients_bp.route("/directory", methods=["GET"], strict_slashes=False)
+@auth_required
+def patient_directory():
+    """Return all registered patients for direct doctor lookup without prior permission."""
+    user = current_user()
+    if user.get("role") != "doctor":
+        return forbidden("Only doctors can access the full patient directory directly")
+
+    db = get_db()
+    patient_users = list(db.users.find({"role": "patient", "is_active": True}))
+    profiles_by_uid = {
+        doc["user_id"]: doc
+        for doc in db.patients.find({"user_id": {"$in": [u["_id"] for u in patient_users]}})
+    }
+    directory = []
+    for puser in patient_users:
+        profile = profiles_by_uid.get(puser["_id"])
+        entry = {
+            "patient_id": oid_str(puser["_id"]),
+            "full_name": (profile.get("full_name") if profile else None)
+            or puser.get("full_name"),
+            "email": puser.get("email"),
+            "has_profile": profile is not None,
+            "date_of_birth": profile.get("date_of_birth") if profile else None,
+            "blood_group": profile.get("blood_group") if profile else None,
+            "allergies": profile.get("allergies", []) if profile else [],
+            "medical_history": profile.get("medical_history", []) if profile else [],
+            "access_mode": "direct_doctor_override",
+        }
+        directory.append(entry)
+
+    return jsonify(
+        {
+            "message": "Patient directory retrieved",
+            "patients": directory,
+            "count": len(directory),
+        }
+    ), 200
+
+
 @patients_bp.route("/<patient_id>", methods=["GET"], strict_slashes=False)
 @auth_required
 def get_patient(patient_id):
@@ -139,6 +180,14 @@ def get_patient(patient_id):
     doc = get_db().patients.find_one({"user_id": target})
     if not doc:
         return not_found("Patient not found")
+    if user.get("role") == "doctor":
+        record_access_log(
+            user,
+            target,
+            "patient_profile",
+            resource_id=doc.get("_id"),
+            reason="Direct doctor access to patient profile without prior permission",
+        )
     return jsonify(
         {"message": "Patient retrieved", "patient": serialize_patient(doc)}
     ), 200

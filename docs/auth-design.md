@@ -32,8 +32,8 @@ The `users` collection and its unique e-mail index were defined in DB-01.
 
 ### POST `/api/auth/register`
 
-Request: `{ "name", "email", "password", "role" }` where `role` is `patient`
-or `caregiver`. Unknown fields are rejected. E-mail is normalized to lowercase.
+Request: `{ "name", "email", "password", "role" }` where `role` is `patient`,
+`caregiver`, or `doctor`. Unknown fields are rejected. E-mail is normalized to lowercase.
 
 - `201 Created`: `{ "message", "user_id", "role" }`
 - `400 bad_request`: missing/invalid fields, weak password, unknown fields

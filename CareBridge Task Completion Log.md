@@ -22,6 +22,9 @@
 | 2026-12-04 | DB-01 | Vivek | `feature/database-auth` | `8add05f` | PASSED (unit) / NOT RUN (live Mongo) | MongoDB connection, schemas, validators and indexes |
 | 2026-12-04 | DB-02 | Vivek | `feature/database-auth` | `6df8870` | PASSED (unit/API) / NOT RUN (live Mongo) | Password hashing and register/login/me endpoints |
 | 2026-12-04 | DB-03 | Vivek | `feature/database-auth` | `6df8870` | PASSED (unit/API) | JWT creation, verification and expiry handling |
+| 2026-12-04 | DB-04..DB-07 | Vivek + Karthik | `main` | Uncommitted | PASSED | Doctor direct access, reports collection, caregiver approval/revocation & audit logs |
+| 2026-12-04 | QA-05 | Yashashree | `main` | Uncommitted | PASSED | Full Patient, Caregiver & Doctor E2E journey verified (50 unittest tests) |
+| 2026-12-04 | FE-01..FE-12 | HM Karthik | `main` | Uncommitted | PASSED | React + Vite + Tailwind CSS + Axios frontend with lint and build passing |
 
 ---
 
@@ -313,3 +316,81 @@
   - No push or merge to `main` was performed for this work.
 
 *(Append verified entries below in chronological order.)*
+
+### [DB-04..DB-07] — RBAC, Doctor Direct Access, Reports & Caregiver Reconciliation
+- **Date:** 2026-12-04
+- **Owner:** Vivek & Karthik
+- **Branch:** `main`
+- **Commit:** `Uncommitted`
+- **Files Created:**
+  - `backend/api/reports.py`
+  - `backend/tests/test_reports_and_roles.py`
+- **Files Modified:**
+  - `backend/database/collections.py`
+  - `backend/database/schemas.py`
+  - `backend/database/indexes.py`
+  - `backend/auth/service.py`
+  - `backend/api/auth.py`
+  - `backend/api/caregivers.py`
+  - `backend/api/patients.py`
+  - `backend/api/notifications.py`
+  - `backend/repo.py`
+  - `backend/app.py`
+  - `backend/requirements.txt`
+  - `backend/tests/test_schemas.py`
+  - `docs/api-contract.md`
+  - `docs/database-design.md`
+  - `docs/auth-design.md`
+- **What Was Completed:**
+  - Added the `doctor` role across registration, auth, database schemas, and RBAC helpers.
+  - Implemented `reports` and `access_logs` collections, schemas, indexes, and `/api/reports/*` endpoints.
+  - Enforced caregiver explicit-approval & `caregiver_visible` restrictions while giving doctors direct clinical access to all patient profiles and reports without prior permission (logged in `access_logs`).
+  - Reconciled `backend/api/caregivers.py` with `repo.py` and `CAREGIVER_LINKS_SCHEMA`, supporting lookup/revocation by `caregiver_id` or `caregiver_email`.
+  - Unified `backend/api/auth.py` to support both `AUTH_SERVICE` tests and MongoDB/Flask-JWT-Extended flows.
+  - Added `POST /api/notifications/evaluate` using `care_workflow.reminders` and added `tzdata>=2024.1` to `backend/requirements.txt`.
+- **Verification & Tests:**
+  | Check | Command | Result |
+  | :--- | :--- | :--- |
+  | Backend API & DB suite | `cd backend; .\.venv\Scripts\python.exe -m pytest -q` | PASSED (72 tests) |
+  | QA integration suite | `backend\.venv\Scripts\python.exe -m unittest discover -s tests -t . -v` | PASSED (50 tests) |
+  | Live MongoDB setup | `python -m database.setup` | NOT RUN — no local MongoDB server running |
+
+### [FE-01..FE-12] — CareBridge React Frontend
+- **Date:** 2026-12-04
+- **Owner:** HM Karthik
+- **Branch:** `main`
+- **Commit:** `Uncommitted`
+- **Files Created:**
+  - `frontend/package.json`
+  - `frontend/.env.example`
+  - `frontend/.gitignore`
+  - `frontend/index.html`
+  - `frontend/vite.config.js`
+  - `frontend/eslint.config.js`
+  - `frontend/src/index.css`
+  - `frontend/src/main.jsx`
+  - `frontend/src/App.jsx`
+  - `frontend/src/api/client.js`
+  - `frontend/src/context/AuthContext.jsx`
+  - `frontend/src/components/Layout.jsx`
+  - `frontend/src/components/StatusFeedback.jsx`
+  - `frontend/src/pages/LoginPage.jsx`
+  - `frontend/src/pages/RegisterPage.jsx`
+  - `frontend/src/pages/DashboardPage.jsx`
+  - `frontend/src/pages/ProfilePage.jsx`
+  - `frontend/src/pages/ReportsPage.jsx`
+  - `frontend/src/pages/CaregiversPage.jsx`
+  - `frontend/src/pages/MedicationsPage.jsx`
+  - `frontend/src/pages/AppointmentsPage.jsx`
+  - `frontend/src/pages/CarePlansPage.jsx`
+  - `frontend/src/pages/NotificationsPage.jsx`
+- **What Was Completed:**
+  - Scaffolded React + Vite + Tailwind CSS + Axios frontend with protected routing and responsive navigation.
+  - Built login and registration supporting `patient`, `caregiver`, and `doctor` roles.
+  - Built Patient, Caregiver, and Doctor Dashboards, including direct patient directory lookup for doctors.
+  - Built Patient Profile, Medical Reports (with `caregiver_visible` toggle and clinical direct-access audit logs), Caregiver Access Management, Medications, Appointments, Care Plans/Follow-ups, and Notification Center with live reminder evaluation.
+- **Verification & Tests:**
+  | Check | Command | Result |
+  | :--- | :--- | :--- |
+  | Lint | `cd frontend; npm.cmd run lint` | PASSED |
+  | Production build | `cd frontend; npm.cmd run build` | PASSED |

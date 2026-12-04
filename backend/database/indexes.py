@@ -8,6 +8,7 @@ per patient/caregiver pair.
 from pymongo import ASCENDING, DESCENDING
 
 from database.collections import (
+    ACCESS_LOGS,
     APPOINTMENTS,
     CAREGIVER_LINKS,
     CARE_PLANS,
@@ -15,6 +16,7 @@ from database.collections import (
     MEDICATIONS,
     NOTIFICATIONS,
     PATIENTS,
+    REPORTS,
     USERS,
 )
 
@@ -88,6 +90,26 @@ COLLECTION_INDEXES = {
         (
             [("patient_user_id", ASCENDING), ("type", ASCENDING)],
             {"name": "idx_notifications_patient_type"},
+        ),
+    ),
+    REPORTS: (
+        (
+            [("patient_user_id", ASCENDING), ("recorded_at", DESCENDING)],
+            {"name": "idx_reports_patient_recorded_at"},
+        ),
+        (
+            [("patient_user_id", ASCENDING), ("caregiver_visible", ASCENDING)],
+            {"name": "idx_reports_patient_caregiver_visible"},
+        ),
+    ),
+    ACCESS_LOGS: (
+        (
+            [("patient_user_id", ASCENDING), ("accessed_at", DESCENDING)],
+            {"name": "idx_access_logs_patient_accessed_at"},
+        ),
+        (
+            [("accessor_user_id", ASCENDING), ("accessed_at", DESCENDING)],
+            {"name": "idx_access_logs_accessor_accessed_at"},
         ),
     ),
 }

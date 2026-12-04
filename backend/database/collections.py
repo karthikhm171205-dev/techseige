@@ -8,6 +8,8 @@ APPOINTMENTS = "appointments"
 CARE_PLANS = "care_plans"
 FOLLOW_UPS = "follow_ups"
 NOTIFICATIONS = "notifications"
+REPORTS = "reports"
+ACCESS_LOGS = "access_logs"
 
 ALL_COLLECTIONS = (
     USERS,
@@ -18,4 +20,6 @@ ALL_COLLECTIONS = (
     CARE_PLANS,
     FOLLOW_UPS,
     NOTIFICATIONS,
+    REPORTS,
+    ACCESS_LOGS,
 )

@@ -53,3 +53,9 @@ python -m unittest discover -s tests -t .
 
 Live MongoDB execution was not run because no MongoDB server is available in
 the development environment.
+
+## Updates — Medical Reports, Direct Doctor Access & Reminder Evaluation
+
+- Added `backend/api/reports.py` (`/api/reports/*` and `/api/reports/access-logs`), `GET /api/patients/directory`, and `POST /api/notifications/evaluate`.
+- Updated `backend/repo.py`, `backend/api/patients.py`, `backend/api/caregivers.py`, `backend/api/auth.py`, and `backend/requirements.txt` (`tzdata>=2024.1`).
+- Verified `cd backend; .\.venv\Scripts\python.exe -m pytest -q` (72 passed).

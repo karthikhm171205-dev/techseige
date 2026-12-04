@@ -38,11 +38,11 @@ All errors use the same shape:
 ### POST `/api/auth/register`
 
 ```json
-{ "name": "string", "email": "string", "password": "string", "role": "patient" | "caregiver" }
+{ "name": "string", "email": "string", "password": "string", "role": "patient" | "caregiver" | "doctor" }
 ```
 
 - `password` must be at least 8 characters.
-- `201 Created`: `{ "message": "...", "user_id": "string", "role": "patient" }`
+- `201 Created`: `{ "message": "...", "user_id": "string", "role": "patient" | "caregiver" | "doctor" }`
 - `400 bad_request` for missing/invalid fields.
 - `409 conflict` when the e-mail already exists.
 
@@ -65,14 +65,20 @@ All errors use the same shape:
 
 ### GET `/api/patients` (protected)
 
-Returns the profiles the caller may access: their own profile (patient) or the
-profiles of actively linked patients (caregiver).
+Returns the profiles the caller may access: their own profile (patient), the
+profiles of actively linked patients (caregiver), or all patient profiles
+directly without prior permission (doctor).
 
 Optional query: `?patient_id=<id>`.
 
 ```json
 { "message": "Patients retrieved", "patients": [ { "patient_id": "...", "full_name": "...", "date_of_birth": "YYYY-MM-DD", "...": "..." } ], "count": 1 }
 ```
+
+### GET `/api/patients/directory` (protected, doctor only)
+
+Returns all active patient accounts (enriched with profile summary if created)
+for direct clinical lookup without prior patient approval. `403` for non-doctors.
 
 ### POST `/api/patients` (protected, patient only)
 
@@ -122,8 +128,9 @@ Lists active caregivers for a patient the caller may access.
 ```json
 { "caregiver_id": "string" }
 ```
+(or `{ "caregiver_email": "string" }`)
 
-Creates or reactivates the link. `201 Created` with `{ "message": "...", "link_id": "..." }`.
+Creates or reactivates the link. `201 Created` with `{ "message": "...", "link_id": "...", "patient_id": "...", "caregiver_id": "..." }`.
 `403` when the caller is not a patient; `404` when the caregiver account does not exist.
 
 ### POST `/api/caregivers/revoke` (protected, patient only)
@@ -131,8 +138,49 @@ Creates or reactivates the link. `201 Created` with `{ "message": "...", "link_i
 ```json
 { "caregiver_id": "string" }
 ```
+(or `{ "caregiver_email": "string" }`)
 
 Immediately denies the caregiver on subsequent requests. `404` when no active link exists.
+
+---
+
+## Medical Reports (`/api/reports/*`)
+
+### GET `/api/reports?patient_id=<id>` (protected)
+
+- **Patient:** returns all of their own reports.
+- **Caregiver:** returns reports only for actively linked patients where `caregiver_visible` is `true`.
+- **Doctor:** has direct clinical access to **all** patient reports without prior patient permission (including reports where `caregiver_visible` is `false`), and records an audit entry in `access_logs`.
+
+### POST `/api/reports` (protected)
+
+```json
+{
+  "patient_id": "string (defaults to self for patients)",
+  "title": "string",
+  "report_type": "lab | imaging | clinical_note | discharge_summary | vitals | other",
+  "summary": "string",
+  "findings": "string (optional)",
+  "clinician_name": "string (optional)",
+  "facility": "string (optional)",
+  "recorded_at": "ISO 8601 date-time (default now)",
+  "timezone": "IANA name (default UTC)",
+  "caregiver_visible": true,
+  "notes": "string (optional)"
+}
+```
+
+`hide_from_caregivers` (boolean) is accepted as an inverse alias for `caregiver_visible`.
+
+### GET / PUT / DELETE `/api/reports/<report_id>` (protected)
+
+- `GET`: returns `{ "report": { ... } }`; `403` if an active caregiver attempts to view a report marked `caregiver_visible: false`. Doctors always have direct access.
+- `PUT`: partial update; only the patient or a doctor may change `caregiver_visible`.
+- `DELETE`: allowed for the patient or a doctor (`403` for caregivers).
+
+### GET `/api/reports/access-logs?patient_id=<id>` (protected, patient or doctor)
+
+Returns audit entries showing direct doctor accesses (`direct_doctor_override`) and access history. `403` for caregivers.
 
 ---
 
@@ -323,6 +371,12 @@ Returns the caller's own notifications. Optional query filters:
   `timezone`; marking read stamps `read_at`.
 - DELETE: soft-dismisses the notification (`status: "dismissed"`).
 
+### POST `/api/notifications/evaluate` (protected)
+
+Evaluates live `upcoming`, `due`, and `overdue` reminders from saved
+medications, appointments, and follow-ups using `care_workflow.reminders`.
+Accepts optional `{ "patient_id": "...", "now": "ISO 8601" }`.
+
 ---
 
 ## Time & Date Handling
@@ -337,8 +391,9 @@ Returns the caller's own notifications. Optional query filters:
 
 ## Authorization Rules
 
-- A **patient** can access only their own records.
-- A **caregiver** can access only patients with an `active` caregiver link.
+- A **patient** can access only their own records and manage caregiver links and caregiver report visibility.
+- A **caregiver** can access only patients with an `active` caregiver link, and cannot view reports marked `caregiver_visible: false`.
+- A **doctor** has direct clinical access to patient profiles, care records, and all medical reports without requiring prior patient permission (even when `caregiver_visible` is `false`), and direct doctor reads are recorded in `access_logs`.
 - Authorization is enforced server-side on every patient-scoped request; a
   supplied `patient_id` is never trusted on its own.
 - Revoked caregiver links are denied immediately.

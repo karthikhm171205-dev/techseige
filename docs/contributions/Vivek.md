@@ -101,3 +101,17 @@
 - **Decisions / handoff:**
   - DB-04 and DB-06 should reuse `decode_access_token` and its `sub`/`role` claims.
   - `JWT_SECRET_KEY` must be set to a long random value in every real environment; only a placeholder is committed.
+
+## 2026-12-04 — DB-04..DB-07: RBAC, Doctor Direct Access, Reports Schema & Security Tests
+
+- **Files modified / created:**
+  - `backend/database/collections.py`, `backend/database/schemas.py`, `backend/database/indexes.py`
+  - `backend/auth/service.py`, `backend/api/auth.py`, `backend/api/caregivers.py`
+  - `backend/repo.py`, `backend/tests/test_schemas.py`, `backend/tests/test_reports_and_roles.py`
+  - `docs/database-design.md`, `docs/auth-design.md`
+- **What was completed:**
+  - Extended `ROLE_VALUES` to `("patient", "caregiver", "doctor")` across schemas, auth service, and API routes.
+  - Added strict MongoDB schemas and indexes for `reports` and `access_logs`.
+  - Reconciled `backend/api/caregivers.py` with `CAREGIVER_LINKS_SCHEMA` (supporting `caregiver_id` and `caregiver_email`, `active`/`revoked` status, and patient-only enforcement).
+  - Enforced server-side resource guards (`can_access_patient`, `can_access_report`) so caregivers require explicit active approval and `caregiver_visible: true`, whereas doctors receive direct access without patient permission with audit logging.
+- **Verification:** `cd backend; .\.venv\Scripts\python.exe -m pytest -q` — PASSED (72 tests).

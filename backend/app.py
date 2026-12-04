@@ -12,6 +12,7 @@ from api.caregivers import caregivers_bp
 from api.medications import medications_bp
 from api.notifications import notifications_bp
 from api.patients import patients_bp
+from api.reports import reports_bp
 from security import init_security
 
 
@@ -101,6 +102,7 @@ def register_blueprints(app):
     app.register_blueprint(
         notifications_bp, url_prefix="/api/notifications", strict_slashes=False
     )
+    app.register_blueprint(reports_bp, url_prefix="/api/reports", strict_slashes=False)
 
 
 if __name__ == "__main__":

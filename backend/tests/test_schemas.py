@@ -43,7 +43,7 @@ def test_sensitive_uniqueness_indexes_are_unique():
 
 
 def test_role_and_link_status_values_are_explicit():
-    assert ROLE_VALUES == ("patient", "caregiver")
+    assert ROLE_VALUES == ("patient", "caregiver", "doctor")
     assert CAREGIVER_LINK_STATUS_VALUES == ("active", "revoked")
     assert "cancelled" in APPOINTMENT_STATUS_VALUES
 

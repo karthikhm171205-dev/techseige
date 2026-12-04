@@ -7,6 +7,7 @@ are stored alongside every user-facing scheduled date/time.
 """
 
 from database.collections import (
+    ACCESS_LOGS,
     APPOINTMENTS,
     CAREGIVER_LINKS,
     CARE_PLANS,
@@ -14,10 +15,11 @@ from database.collections import (
     MEDICATIONS,
     NOTIFICATIONS,
     PATIENTS,
+    REPORTS,
     USERS,
 )
 
-ROLE_VALUES = ("patient", "caregiver")
+ROLE_VALUES = ("patient", "caregiver", "doctor")
 CAREGIVER_LINK_STATUS_VALUES = ("active", "revoked")
 MEDICATION_STATUS_VALUES = ("active", "stopped")
 APPOINTMENT_STATUS_VALUES = ("scheduled", "completed", "cancelled")
@@ -25,6 +27,15 @@ CARE_PLAN_STATUS_VALUES = ("active", "completed", "archived")
 FOLLOW_UP_STATUS_VALUES = ("pending", "completed", "cancelled")
 NOTIFICATION_STATUS_VALUES = ("pending", "read", "dismissed")
 NOTIFICATION_TYPE_VALUES = ("medication", "appointment", "care_plan", "follow_up")
+REPORT_TYPE_VALUES = (
+    "lab",
+    "imaging",
+    "clinical_note",
+    "discharge_summary",
+    "vitals",
+    "other",
+)
+ACCESS_MODE_VALUES = ("self", "explicit_caregiver_link", "direct_doctor_override")
 GENDER_VALUES = ("female", "male", "other", "prefer_not_to_say")
 BLOOD_GROUP_VALUES = ("A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-", "unknown")
 
@@ -310,6 +321,60 @@ NOTIFICATIONS_SCHEMA = _schema(
     },
 )
 
+REPORTS_SCHEMA = _schema(
+    [
+        "patient_user_id",
+        "title",
+        "report_type",
+        "summary",
+        "recorded_at",
+        "timezone",
+        "caregiver_visible",
+        "created_by",
+        "created_at",
+        "updated_at",
+    ],
+    {
+        "_id": OBJECT_ID,
+        "patient_user_id": OBJECT_ID,
+        "title": {"bsonType": "string", "minLength": 1, "maxLength": 200},
+        "report_type": {"enum": list(REPORT_TYPE_VALUES)},
+        "summary": {"bsonType": "string", "minLength": 1, "maxLength": 4000},
+        "findings": {"bsonType": "string", "maxLength": 4000},
+        "clinician_name": {"bsonType": "string", "maxLength": 200},
+        "facility": {"bsonType": "string", "maxLength": 200},
+        "recorded_at": UTC_DATE,
+        "timezone": TIME_ZONE_STRING,
+        "caregiver_visible": {"bsonType": "bool"},
+        "notes": {"bsonType": "string", "maxLength": 2000},
+        "created_by": OBJECT_ID,
+        "created_at": UTC_DATE,
+        "updated_at": UTC_DATE,
+    },
+)
+
+ACCESS_LOGS_SCHEMA = _schema(
+    [
+        "patient_user_id",
+        "accessor_user_id",
+        "accessor_role",
+        "resource_type",
+        "access_mode",
+        "accessed_at",
+    ],
+    {
+        "_id": OBJECT_ID,
+        "patient_user_id": OBJECT_ID,
+        "accessor_user_id": OBJECT_ID,
+        "accessor_role": {"enum": list(ROLE_VALUES)},
+        "resource_type": {"bsonType": "string", "minLength": 1, "maxLength": 80},
+        "resource_id": OBJECT_ID,
+        "access_mode": {"enum": list(ACCESS_MODE_VALUES)},
+        "reason": {"bsonType": "string", "maxLength": 500},
+        "accessed_at": UTC_DATE,
+    },
+)
+
 COLLECTION_SCHEMAS = {
     USERS: USERS_SCHEMA,
     PATIENTS: PATIENTS_SCHEMA,
@@ -319,4 +384,6 @@ COLLECTION_SCHEMAS = {
     CARE_PLANS: CARE_PLANS_SCHEMA,
     FOLLOW_UPS: FOLLOW_UPS_SCHEMA,
     NOTIFICATIONS: NOTIFICATIONS_SCHEMA,
+    REPORTS: REPORTS_SCHEMA,
+    ACCESS_LOGS: ACCESS_LOGS_SCHEMA,
 }
