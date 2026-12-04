@@ -3,15 +3,20 @@ __pycache__/
 *.pyc
 *.pyo
 *.pyd
+*.py[cod]
 *.egg
 /.Python
 
 # Virtual Environment
 venv/
 env/
+.venv/
 
 # Environment variables
 .env
 
 # Flask instance folder
 instance/
+
+# Test caches
+.pytest_cache/
