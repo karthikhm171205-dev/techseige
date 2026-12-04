@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg
+/.Python
+
+# Virtual Environment
+venv/
+env/
+
+# Environment variables
+.env
+
+# Flask instance folder
+instance/
