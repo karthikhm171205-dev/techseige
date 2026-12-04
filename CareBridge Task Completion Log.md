@@ -20,6 +20,8 @@
 | 2026-12-04 | BE-08 | Karthik | `feature/backend-api` | `450f1d1` | PASSED | JWT auth and MongoDB repository wiring |
 | 2026-12-04 | BE-09 | Karthik | `feature/backend-api` | `450f1d1` | PASSED | API tests (34 pytest tests) |
 | 2026-12-04 | DB-01 | Vivek | `feature/database-auth` | `8add05f` | PASSED (unit) / NOT RUN (live Mongo) | MongoDB connection, schemas, validators and indexes |
+| 2026-12-04 | DB-02 | Vivek | `feature/database-auth` | `6df8870` | PASSED (unit/API) / NOT RUN (live Mongo) | Password hashing and register/login/me endpoints |
+| 2026-12-04 | DB-03 | Vivek | `feature/database-auth` | `6df8870` | PASSED (unit/API) | JWT creation, verification and expiry handling |
 
 ---
 

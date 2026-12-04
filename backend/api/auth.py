@@ -20,7 +20,46 @@ EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 ROLES = ("patient", "caregiver")
 
 
-@auth_bp.route("/register", methods=["POST"])
+def _get_service() -> AuthService:
+    """Return the configured auth service, falling back to the MongoDB one."""
+    service = current_app.config.get("AUTH_SERVICE")
+    return service if service is not None else AuthService()
+
+
+def _get_jwt_secret() -> str:
+    secret = current_app.config.get("JWT_SECRET_KEY")
+    if not secret:
+        raise RuntimeError("JWT_SECRET_KEY is not configured")
+    return secret
+
+
+def _get_jwt_expires() -> int:
+    return int(current_app.config.get("JWT_ACCESS_TOKEN_EXPIRES", 3600))
+
+
+def _error(error_type: str, message: str, status: int):
+    return jsonify({"error": error_type, "message": message}), status
+
+
+def _bearer_token():
+    header = request.headers.get("Authorization", "")
+    prefix = "Bearer "
+    if not header.startswith(prefix):
+        return None
+    token = header[len(prefix):].strip()
+    return token or None
+
+
+def _serialize_user(user) -> dict:
+    return {
+        "id": str(user["_id"]),
+        "name": user.get("full_name", ""),
+        "email": user.get("email", ""),
+        "role": user.get("role", ""),
+    }
+
+
+@auth_bp.route("/register", methods=["POST"], strict_slashes=False)
 def register():
     """Register a new patient or caregiver account."""
     data = body()
@@ -62,7 +101,7 @@ def register():
     ), 201
 
 
-@auth_bp.route("/login", methods=["POST"])
+@auth_bp.route("/login", methods=["POST"], strict_slashes=False)
 def login():
     """Verify credentials and issue a JWT access token."""
     data = body()
