@@ -2,7 +2,7 @@
 
 **Role:** Care features and integration testing
 **Branch:** `feature/care-reminders`
-**Commit:** _recorded after the work commit_
+**Commit:** `2332d21`
 
 ---
 
