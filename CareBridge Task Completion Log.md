@@ -10,15 +10,15 @@
 
 | Date (YYYY-MM-DD) | Task ID | Owner | Branch | Commit Hash | Verification Status | Summary |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| 2026-12-04 | BE-01 | Karthik | `feature/backend-api` | `Uncommitted` | PASSED | Flask app scaffold with API blueprints |
-| 2026-12-04 | BE-02 | Karthik | `feature/backend-api` | `Uncommitted` | PASSED | API contract and consistent JSON error standards |
-| 2026-12-04 | BE-03 | Karthik | `feature/backend-api` | `Uncommitted` | PASSED | Patient profile CRUD API with authorization |
-| 2026-12-04 | BE-04 | Karthik | `feature/backend-api` | `Uncommitted` | PASSED | Medication schedule CRUD API |
-| 2026-12-04 | BE-05 | Karthik | `feature/backend-api` | `Uncommitted` | PASSED | Appointment create/read/update/cancel API |
-| 2026-12-04 | BE-06 | Karthik | `feature/backend-api` | `Uncommitted` | PASSED | Care-plan and follow-up API |
-| 2026-12-04 | BE-07 | Karthik | `feature/backend-api` | `Uncommitted` | PASSED | In-app notifications API |
-| 2026-12-04 | BE-08 | Karthik | `feature/backend-api` | `Uncommitted` | PASSED | JWT auth and MongoDB repository wiring |
-| 2026-12-04 | BE-09 | Karthik | `feature/backend-api` | `Uncommitted` | PASSED | API tests (34 pytest tests) |
+| 2026-12-04 | BE-01 | Karthik | `feature/backend-api` | `450f1d1` | PASSED | Flask app scaffold with API blueprints |
+| 2026-12-04 | BE-02 | Karthik | `feature/backend-api` | `450f1d1` | PASSED | API contract and consistent JSON error standards |
+| 2026-12-04 | BE-03 | Karthik | `feature/backend-api` | `450f1d1` | PASSED | Patient profile CRUD API with authorization |
+| 2026-12-04 | BE-04 | Karthik | `feature/backend-api` | `450f1d1` | PASSED | Medication schedule CRUD API |
+| 2026-12-04 | BE-05 | Karthik | `feature/backend-api` | `450f1d1` | PASSED | Appointment create/read/update/cancel API |
+| 2026-12-04 | BE-06 | Karthik | `feature/backend-api` | `450f1d1` | PASSED | Care-plan and follow-up API |
+| 2026-12-04 | BE-07 | Karthik | `feature/backend-api` | `450f1d1` | PASSED | In-app notifications API |
+| 2026-12-04 | BE-08 | Karthik | `feature/backend-api` | `450f1d1` | PASSED | JWT auth and MongoDB repository wiring |
+| 2026-12-04 | BE-09 | Karthik | `feature/backend-api` | `450f1d1` | PASSED | API tests (34 pytest tests) |
 | 2026-12-04 | DB-01 | Vivek | `feature/database-auth` | `8add05f` | PASSED (unit) / NOT RUN (live Mongo) | MongoDB connection, schemas, validators and indexes |
 
 ---
@@ -262,7 +262,7 @@
 - **Date:** 2026-12-04
 - **Owner:** Karthik
 - **Branch:** `feature/backend-api`
-- **Commit:** `Uncommitted`
+- **Commit:** `450f1d1`
 - **Files Created:**
   - `backend/__init__.py`
   - `backend/repo.py`
