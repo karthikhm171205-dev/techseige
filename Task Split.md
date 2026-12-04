@@ -35,15 +35,15 @@
 
 ## 2. Karthik — Backend & REST APIs (`feature/backend`)
 
-- [ ] **BE-01: Flask App Scaffold** — Set up Flask application factory, blueprints, configuration loader, CORS, and `/api/health` endpoint.
-- [ ] **BE-02: API Contract & Error Standards** — Finalize `docs/api-contract.md` and implement consistent JSON error handlers and HTTP status codes.
-- [ ] **BE-03: Patient Profile API** — Implement `/api/patients/*` CRUD endpoints with server-side input validation.
-- [ ] **BE-04: Medication Schedule API** — Implement `/api/medications/*` CRUD endpoints (no dosage inference or medical advice).
-- [ ] **BE-05: Appointment API** — Implement `/api/appointments/*` create, read, update, and cancel endpoints.
-- [ ] **BE-06: Care-Plan & Follow-Up API** — Implement `/api/care-plans/*` endpoints for care plans and follow-up task status updates.
-- [ ] **BE-07: Notifications API** — Implement `/api/notifications/*` endpoints for the current user's in-app notifications.
-- [ ] **BE-08: Auth & DB Integration** — Wire Vivek's JWT middleware and MongoDB repositories into all protected endpoints.
-- [ ] **BE-09: Unit & API Tests** — Write and run unit/API tests covering valid requests, invalid payloads, invalid IDs, and missing resources.
+- [x] **BE-01: Flask App Scaffold** — Set up Flask application factory, blueprints, configuration loader, CORS, and `/api/health` endpoint.
+- [x] **BE-02: API Contract & Error Standards** — Finalize `docs/api-contract.md` and implement consistent JSON error handlers and HTTP status codes.
+- [x] **BE-03: Patient Profile API** — Implement `/api/patients/*` CRUD endpoints with server-side input validation.
+- [x] **BE-04: Medication Schedule API** — Implement `/api/medications/*` CRUD endpoints (no dosage inference or medical advice).
+- [x] **BE-05: Appointment API** — Implement `/api/appointments/*` create, read, update, and cancel endpoints.
+- [x] **BE-06: Care-Plan & Follow-Up API** — Implement `/api/care-plans/*` endpoints for care plans and follow-up task status updates.
+- [x] **BE-07: Notifications API** — Implement `/api/notifications/*` endpoints for the current user's in-app notifications.
+- [x] **BE-08: Auth & DB Integration** — Wire Vivek's JWT middleware and MongoDB repositories into all protected endpoints.
+- [x] **BE-09: Unit & API Tests** — Write and run unit/API tests covering valid requests, invalid payloads, invalid IDs, and missing resources.
 
 ---
 

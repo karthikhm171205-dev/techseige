@@ -1,111 +1,190 @@
-"""Patients Blueprint for CareBridge"""
+"""Patients Blueprint for CareBridge."""
 
-import re
-from flask import Blueprint, request, jsonify, current_app
+from flask import Blueprint, jsonify, request
+
+from api.common import (
+    bad_request,
+    body,
+    conflict,
+    forbidden,
+    not_found,
+    unknown_fields,
+    valid_date,
+)
+from repo import (
+    accessible_patient_ids,
+    can_access_patient,
+    get_db,
+    object_id,
+    oid_str,
+    serialize_patient,
+    utcnow,
+)
+from security import auth_required, current_user
 
 patients_bp = Blueprint("patients", __name__)
 
-# Allowed fields for patient profile (whitelist for validation)
-PATIENT_ALLOWED_FIELDS = {"full_name", "date_of_blood_type", "phone", "address", "emergency_contact"}
+PATIENT_FIELDS = {
+    "full_name",
+    "name",
+    "date_of_birth",
+    "gender",
+    "phone",
+    "address",
+    "blood_group",
+    "emergency_contact",
+    "medical_history",
+    "allergies",
+}
+
+FIELD_MAP = {
+    "full_name": "full_name",
+    "name": "full_name",
+    "date_of_birth": "date_of_birth",
+    "gender": "gender",
+    "phone": "phone",
+    "address": "address",
+    "blood_group": "blood_group",
+    "emergency_contact": "emergency_contact",
+    "medical_history": "medical_history",
+    "allergies": "allergies",
+}
 
 
 @patients_bp.route("", methods=["GET"], strict_slashes=False)
+@auth_required
 def list_patients():
-    """List all patients (protected - requires authentication)."""
-    # TODO: Implement with DB query and pagination
-    # - Requires JWT authentication
-    # - Return list of patient summaries
-    return jsonify({
-        "message": "List patients endpoint - to be implemented with DB and JWT",
-        "patients": [],
-        "count": 0,
-    }), 200
+    """List the patient profiles the current user may access."""
+    user = current_user()
+    requested = request.args.get("patient_id")
+    if requested:
+        patient_id = object_id(requested)
+        if patient_id is None or not can_access_patient(user, patient_id):
+            return forbidden()
+        ids = [patient_id]
+    else:
+        ids = accessible_patient_ids(user)
+
+    docs = list(get_db().patients.find({"user_id": {"$in": ids}}))
+    return jsonify(
+        {
+            "message": "Patients retrieved",
+            "patients": [serialize_patient(doc) for doc in docs],
+            "count": len(docs),
+        }
+    ), 200
 
 
 @patients_bp.route("", methods=["POST"], strict_slashes=False)
+@auth_required
 def create_patient():
-    """Create a new patient profile."""
-    data = request.get_json(silent=True)
-    if not data:
-        return jsonify({"error": "bad_request", "message": "JSON body required"}), 400
+    """Create the signed-in patient's own profile."""
+    user = current_user()
+    if user.get("role") != "patient":
+        return forbidden("Only a patient can create their own profile")
 
-    # Validate required fields
-    if "full_name" not in data:
-        return jsonify({"error": "validation_error", "message": "full_name is required"}), 400
+    data = body()
+    if data is None:
+        return bad_request("JSON body required")
+    error = unknown_fields(data, PATIENT_FIELDS)
+    if error:
+        return error
 
-    # Whitelist validation - only allow known fields
-    unsafe_fields = set(data.keys()) - PATIENT_ALLOWED_FIELDS
-    if unsafe_fields:
-        return jsonify({
-            "error": "validation_error",
-            "message": f"Invalid fields: {', '.join(unsafe_fields)}",
-        }), 400
+    full_name = data.get("full_name") or data.get("name")
+    if not full_name:
+        return bad_request("full_name is required")
+    if not data.get("date_of_birth"):
+        return bad_request("date_of_birth is required (YYYY-MM-DD)")
+    if not valid_date(data["date_of_birth"]):
+        return bad_request("date_of_birth must be YYYY-MM-DD")
 
-    # TODO: Implement patient creation with DB storage
-    # - Server-side validation of all fields
-    # - Authorization check (only owner or caregiver can create)
-    # - Hash sensitive data before storage
-    # - Store in MongoDB
+    db = get_db()
+    if db.patients.find_one({"user_id": user["_id"]}):
+        return conflict("A patient profile already exists for this account")
 
-    # Placeholder response with generated ID format
-    patient_id = f"patient_{hash(str(data)) % 10000:04d}"
+    now = utcnow()
+    doc = {
+        "user_id": user["_id"],
+        "full_name": str(full_name).strip(),
+        "date_of_birth": data["date_of_birth"],
+        "medical_history": data.get("medical_history", []),
+        "allergies": data.get("allergies", []),
+        "created_at": now,
+        "updated_at": now,
+    }
+    for key in ("gender", "phone", "address", "blood_group", "emergency_contact"):
+        if key in data:
+            doc[key] = data[key]
 
-    return jsonify({
-        "message": "Patient created successfully",
-        "patient_id": patient_id,
-        "data": {k: v for k, v in data.items() if k in PATIENT_ALLOWED_FIELDS},
-    }), 201
+    result = db.patients.insert_one(doc)
+    return jsonify(
+        {
+            "message": "Patient created successfully",
+            "patient_id": oid_str(user["_id"]),
+            "profile_id": oid_str(result.inserted_id),
+        }
+    ), 201
 
 
 @patients_bp.route("/<patient_id>", methods=["GET"], strict_slashes=False)
+@auth_required
 def get_patient(patient_id):
-    """Get a specific patient profile."""
-    # Validate patient_id format
-    if not re.match(r"^patient_[a-zA-Z0-9]+$", patient_id):
-        return jsonify({"error": "not_found", "message": "Invalid patient ID format"}), 404
-
-    # TODO: Implement with server-side authorization
-    # - Enforce: caregivers can only access explicitly linked patients
-    # - Enforce: patients can only access their own records
-    # - Look up patient in MongoDB by ID
-
-    return jsonify({
-        "message": f"Patient {patient_id} retrieved",
-        "patient_id": patient_id,
-        "data": {
-            "full_name": "Placeholder Name",
-            "date_of_birth": None,
-            "blood_type": None,
-        },
-    }), 200
+    """Return one patient profile when the current user is authorized."""
+    user = current_user()
+    target = object_id(patient_id)
+    if target is None:
+        return not_found("Patient not found")
+    if not can_access_patient(user, target):
+        return forbidden()
+    doc = get_db().patients.find_one({"user_id": target})
+    if not doc:
+        return not_found("Patient not found")
+    return jsonify(
+        {"message": "Patient retrieved", "patient": serialize_patient(doc)}
+    ), 200
 
 
 @patients_bp.route("/<patient_id>", methods=["PUT"], strict_slashes=False)
+@auth_required
 def update_patient(patient_id):
-    """Update a patient profile."""
-    data = request.get_json(silent=True)
-    if not data:
-        return jsonify({"error": "bad_request", "message": "JSON body required"}), 400
+    """Update a patient profile the current user is authorized to access."""
+    user = current_user()
+    target = object_id(patient_id)
+    if target is None:
+        return not_found("Patient not found")
+    if not can_access_patient(user, target):
+        return forbidden()
 
-    # Validate patient_id format
-    if not re.match(r"^patient_[a-zA-Z0-9]+$", patient_id):
-        return jsonify({"error": "not_found", "message": "Invalid patient ID format"}), 404
+    db = get_db()
+    if not db.patients.find_one({"user_id": target}):
+        return not_found("Patient not found")
 
-    # Whitelist validation
-    unsafe_fields = set(data.keys()) - PATIENT_ALLOWED_FIELDS
-    if unsafe_fields:
-        return jsonify({
-            "error": "validation_error",
-            "message": f"Invalid fields: {', '.join(unsafe_fields)}",
-        }), 400
+    data = body()
+    if data is None:
+        return bad_request("JSON body required")
+    error = unknown_fields(data, PATIENT_FIELDS)
+    if error:
+        return error
+    if "date_of_birth" in data and not valid_date(data["date_of_birth"]):
+        return bad_request("date_of_birth must be YYYY-MM-DD")
+    if ("full_name" in data or "name" in data) and not (
+        data.get("full_name") or data.get("name")
+    ):
+        return bad_request("full_name must not be empty")
 
-    # TODO: Implement update with DB storage and authorization
-    # - Validate fields
-    # - Enforce authorization
-    # - Update MongoDB document
+    updates = {
+        FIELD_MAP[key]: value
+        for key, value in data.items()
+        if key in FIELD_MAP and key != "name"
+    }
+    if "name" in data and "full_name" not in data:
+        updates["full_name"] = data["name"]
+    updates["updated_at"] = utcnow()
 
-    return jsonify({
-        "message": f"Patient {patient_id} updated successfully",
-        "patient_id": patient_id,
-        "updated_fields": list(data.keys()),
-    }), 200
+    db.patients.update_one({"user_id": target}, {"$set": updates})
+    return jsonify(
+        {
+            "message": "Patient updated successfully",
+            "patient_id": oid_str(target),
+        }
+    ), 200

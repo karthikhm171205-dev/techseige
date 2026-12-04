@@ -2,49 +2,33 @@
 
 **Base Path:** `/api`
 
-All API responses use JSON format with consistent error response shapes. Status codes follow HTTP semantics.
+All responses are JSON. Protected endpoints require:
 
----
-
-## API Route Groups
-
-| Route Group | Description |
-|---|---|
-| `/api/auth/*` | Registration, login and current user |
-| `/api/patients/*` | Patient profiles |
-| `/api/caregivers/*` | Caregiver relationships and access revocation |
-| `/api/medications/*` | Medication schedule records |
-| `/api/appointments/*` | Appointments |
-| `/api/care-plans/*` | Care plans and follow-up tasks |
-| `/api/notifications/*` | Current user's in-app notifications |
-
----
-
-## Common Response Patterns
-
-### Successful Responses
-
-Most successful endpoints return `200 OK` or `201 Created` with a JSON body containing a `message` field and relevant data.
-
-### Error Responses
-
-All errors return a consistent JSON format:
-
-```json
-{
-  "error": "<error_type>",
-  "message": "<human-readable description>"
-}
+```
+Authorization: Bearer <JWT access token>
 ```
 
-| Error Type | HTTP Status | When to Use |
+`patient_id` is the patient's **user id** (`users._id`, stored as
+`patients.user_id` and `patient_user_id` on every patient-scoped record).
+
+---
+
+## Error Responses
+
+All errors use the same shape:
+
+```json
+{ "error": "<error_type>", "message": "<human-readable description>" }
+```
+
+| Error Type | HTTP Status | When |
 |---|---|---|
-| `bad_request` | 400 | Missing JSON body, invalid/missing required fields |
-| `unauthorized` | 401 | Missing or invalid JWT token |
-| `forbidden` | 403 | User lacks authorization for the requested resource |
-| `not_found` | 404 | Requested resource does not exist |
-| `method_not_allowed` | 405 | Request method not allowed for the endpoint |
-| `conflict` | 409 | Resource state conflict (e.g., duplicate entry) |
+| `bad_request` | 400 | Missing/invalid JSON body or fields |
+| `unauthorized` | 401 | Missing, invalid or expired JWT |
+| `forbidden` | 403 | Authenticated but not allowed to access the resource |
+| `not_found` | 404 | Resource or route does not exist |
+| `method_not_allowed` | 405 | Method not supported by the route |
+| `conflict` | 409 | Duplicate account or invalid state transition |
 | `internal_error` | 500 | Unexpected server error |
 
 ---
@@ -53,431 +37,315 @@ All errors return a consistent JSON format:
 
 ### POST `/api/auth/register`
 
-Register a new user.
-
-**Request:**
 ```json
-{
-  "name": "string",
-  "email": "string",
-  "password": "string",
-  "role": "patient" | "caregiver"
-}
+{ "name": "string", "email": "string", "password": "string", "role": "patient" | "caregiver" }
 ```
 
-**Success (201 Created):**
-```json
-{
-  "message": "User registered successfully",
-  "user_id": "string",
-  "role": "patient"
-}
-```
-
-**Errors:**
-- 400 `bad_request` if required fields are missing
-- 409 `conflict` if email already exists
+- `password` must be at least 8 characters.
+- `201 Created`: `{ "message": "...", "user_id": "string", "role": "patient" }`
+- `400 bad_request` for missing/invalid fields.
+- `409 conflict` when the e-mail already exists.
 
 ### POST `/api/auth/login`
 
-Login and issue JWT.
-
-**Request:**
 ```json
-{
-  "email": "string",
-  "password": "string"
-}
+{ "email": "string", "password": "string" }
 ```
 
-**Success (200 OK):**
-```json
-{
-  "message": "Login successful",
-  "token": "string (JWT)"
-}
-```
+- `200 OK`: `{ "message": "...", "token": "<JWT>", "user_id": "string", "role": "..." }`
+- `401 unauthorized` for invalid credentials or an inactive account.
 
-**Errors:**
-- 401 `unauthorized` if credentials are invalid
+### GET `/api/auth/me` (protected)
 
-### GET `/api/auth/me`
-
-Get current user info (protected).
-
-**Success (200 OK):**
-```json
-{
-  "message": "Current user info",
-  "user": {
-    "id": "string",
-    "name": "string",
-    "email": "string",
-    "role": "patient" | "caregiver"
-  }
-}
-```
+- `200 OK`: `{ "message": "...", "user": { "id", "full_name", "email", "role", "is_active" } }`
 
 ---
 
 ## Patients (`/api/patients/*`)
 
-### GET `/api/patients/`
+### GET `/api/patients` (protected)
 
-List all patients (protected). Requires appropriate role.
+Returns the profiles the caller may access: their own profile (patient) or the
+profiles of actively linked patients (caregiver).
 
-**Query Parameters:**
-- `role`: optional filter by role
+Optional query: `?patient_id=<id>`.
 
-**Success (200 OK):**
+```json
+{ "message": "Patients retrieved", "patients": [ { "patient_id": "...", "full_name": "...", "date_of_birth": "YYYY-MM-DD", "...": "..." } ], "count": 1 }
+```
+
+### POST `/api/patients` (protected, patient only)
+
 ```json
 {
-  "message": "Patients retrieved",
-  "patients": [
-    {
-      "id": "string",
-      "name": "string",
-      "email": "string",
-      "role": "patient"
-    }
-  ]
+  "full_name": "string",
+  "date_of_birth": "YYYY-MM-DD",
+  "gender": "female | male | other | prefer_not_to_say",
+  "phone": "string",
+  "address": { "line1": "...", "city": "...", "country": "..." },
+  "blood_group": "A+ | A- | B+ | B- | AB+ | AB- | O+ | O- | unknown",
+  "emergency_contact": { "name": "...", "relationship": "...", "phone": "..." },
+  "medical_history": [ { "condition": "...", "diagnosed_on": "YYYY-MM-DD", "notes": "..." } ],
+  "allergies": [ "string" ]
 }
 ```
 
-### POST `/api/patients/`
+- `full_name` and `date_of_birth` are required; the rest are optional.
+- `201 Created`: `{ "message": "...", "patient_id": "...", "profile_id": "..." }`
+- `409 conflict` when the account already has a profile.
 
-Create a new patient profile (protected).
+### GET `/api/patients/<patient_id>` (protected)
 
-**Request:**
-```json
-{
-  "name": "string",
-  "email": "string",
-  "date_of_birth": "ISO date string",
-  "phone": "string (optional)"
-}
-```
+- `200 OK`: `{ "message": "...", "patient": { ... } }`
+- `403 forbidden` when the caller is not the patient or an active caregiver.
+- `404 not_found` for an unknown id.
 
-**Success (201 Created):**
-```json
-{
-  "message": "Patient created successfully",
-  "patient_id": "string"
-}
-```
+### PUT `/api/patients/<patient_id>` (protected)
 
-### GET `/api/patients/<patient_id>`
-
-Get a specific patient profile (protected). Server-side authorization enforced.
-
-**Success (200 OK):**
-```json
-{
-  "message": "Patient retrieved",
-  "patient": {
-    "id": "string",
-    "name": "string",
-    "email": "string",
-    "date_of_birth": "ISO date string",
-    "phone": "string (optional)",
-    "medical_history": "string (optional)"
-  }
-}
-```
-
-**Errors:**
-- 403 `forbidden` if user is not authorized to access this patient
-- 404 `not_found` if patient ID does not exist
-
-### PUT `/api/patients/<patient_id>`
-
-Update a patient profile (protected). Server-side authorization enforced.
-
-**Request body:** Same fields as POST /patients (optional fields only)
-
-**Success (200 OK):**
-```json
-{
-  "message": "Patient updated successfully",
-  "patient_id": "string"
-}
-```
-
-**Errors:**
-- 400 `bad_request` if validation fails
-- 403 `forbidden` if user is not authorized
-- 404 `not_found` if patient ID does not exist
+Same fields as POST, all optional. `400` on invalid values, `403` when
+unauthorized, `404` when missing.
 
 ---
 
 ## Caregivers (`/api/caregivers/*`)
 
-### POST `/api/caregivers/`
+### GET `/api/caregivers?patient_id=<id>` (protected)
 
-Assign a caregiver to a patient (protected). Patient authorizes caregiver.
+Lists active caregivers for a patient the caller may access.
 
-**Request:**
 ```json
-{
-  "caregiver_id": "string",
-  "authorization_type": "full" | "limited"
-}
+{ "message": "Caregivers retrieved", "caregivers": [ { "link_id": "...", "caregiver_id": "...", "full_name": "...", "email": "..." } ], "count": 1 }
 ```
 
-**Success (201 Created):**
+### POST `/api/caregivers` (protected, patient only)
+
 ```json
-{
-  "message": "Caregiver assigned successfully",
-  "link_id": "string"
-}
+{ "caregiver_id": "string" }
 ```
 
-**Errors:**
-- 400 `bad_request` if invalid data
-- 403 `forbidden` if user is not the patient
-- 404 `not_found` if patient or caregiver not found
+Creates or reactivates the link. `201 Created` with `{ "message": "...", "link_id": "..." }`.
+`403` when the caller is not a patient; `404` when the caregiver account does not exist.
 
-### POST `/api/caregivers/revoke`
+### POST `/api/caregivers/revoke` (protected, patient only)
 
-Revoke caregiver access (protected).
-
-**Request:**
 ```json
-{
-  "caregiver_id": "string"
-}
+{ "caregiver_id": "string" }
 ```
 
-**Success (200 OK):**
-```json
-{
-  "message": "Caregiver access revoked successfully"
-}
-```
-
-**Errors:**
-- 400 `bad_request` if invalid data
-- 403 `forbidden` if user is not the patient
-- 404 `not_found` if caregiver-patient link not found
+Immediately denies the caregiver on subsequent requests. `404` when no active link exists.
 
 ---
 
 ## Medications (`/api/medications/*`)
 
-### GET `/api/medications/`
+### GET `/api/medications?patient_id=<id>` (protected)
 
-List medications for a patient (protected). Optional `patient_id` query parameter.
+```json
+{ "message": "Medications retrieved", "medications": [ ... ], "count": 1 }
+```
 
-### POST `/api/medications/`
+### POST `/api/medications` (protected)
 
-Create a new medication schedule (protected).
-
-**Request:**
 ```json
 {
   "patient_id": "string",
   "name": "string",
-  "dosage": "string (optional)",
-  "frequency": "string",
-  "start_date": "ISO date string",
-  "time_zone": "string (e.g. 'UTC', 'America/New_York')",
-  "reminder_enabled": "boolean"
+  "dosage_text": "string",
+  "frequency_text": "string (optional)",
+  "schedule_times": [ "HH:MM" ],
+  "start_date": "YYYY-MM-DD (defaults to today)",
+  "end_date": "YYYY-MM-DD (optional)",
+  "timezone": "IANA name (default UTC)",
+  "instructions": "string (optional)",
+  "status": "active | stopped (default active)"
 }
 ```
 
-**Success (201 Created):**
-```json
-{
-  "message": "Medication created successfully",
-  "medication_id": "string"
-}
-```
+Aliases accepted: `dosage` for `dosage_text`, `frequency` for `frequency_text`,
+`time_of_day` for a single-element `schedule_times`, `time_zone` for `timezone`.
 
-**Errors:**
-- 400 `bad_request` if required fields are missing
+- `201 Created`: `{ "message": "...", "medication_id": "..." }`
+- `400 bad_request` for unknown fields or invalid times/dates/time zones.
+- `403 forbidden` for an unauthorized `patient_id`.
 
-### GET `/api/medications/<medication_id>`
+### GET / PUT / DELETE `/api/medications/<medication_id>` (protected)
 
-Get a specific medication (protected).
+- GET: `200` with `{ "medication": { ... } }`.
+- PUT: partial update of the fields above except `patient_id`; `200` on success.
+- DELETE: removes the record; `200` on success.
+- `403` when unauthorized, `404` when missing or the id is malformed.
 
-**Success (200 OK):**
-```json
-{
-  "message": "Medication retrieved",
-  "medication": { ... }
-}
-```
-
-### PUT `/api/medications/<medication_id>`
-
-Update a medication (protected).
-
-**Errors:**
-- 400 `bad_request` if validation fails
-- 403 `forbidden` if not authorized
-- 404 `not_found` if medication not found
-
-### DELETE `/api/medications/<medication_id>`
-
-Delete a medication (protected).
+No dosage inference or medical advice is performed by the API.
 
 ---
 
 ## Appointments (`/api/appointments/*`)
 
-### GET `/api/appointments/`
+### GET `/api/appointments?patient_id=<id>` (protected)
 
-List appointments for a patient (protected). Optional `patient_id` query parameter.
+```json
+{ "message": "Appointments retrieved", "appointments": [ ... ], "count": 1 }
+```
 
-### POST `/api/appointments/`
+### POST `/api/appointments` (protected)
 
-Create a new appointment (protected).
-
-**Request:**
 ```json
 {
   "patient_id": "string",
   "title": "string",
-  "description": "string (optional)",
-  "start_time": "ISO datetime string",
-  "end_time": "ISO datetime string (optional)",
-  "time_zone": "string (e.g. 'UTC', 'America/New_York')"
+  "scheduled_at": "ISO 8601 date-time",
+  "timezone": "IANA name (default UTC)",
+  "duration_minutes": 30,
+  "clinician_name": "string (optional)",
+  "location": "string (optional)",
+  "notes": "string (optional)",
+  "status": "scheduled | completed | cancelled (default scheduled)"
 }
 ```
 
-**Success (201 Created):**
-```json
-{
-  "message": "Appointment created successfully",
-  "appointment_id": "string"
-}
-```
+`start_time` is accepted as an alias for `scheduled_at`.
 
-### GET `/api/appointments/<appointment_id>`
+- `201 Created`: `{ "message": "...", "appointment_id": "..." }`
 
-Get a specific appointment (protected).
+### GET / PUT / DELETE `/api/appointments/<appointment_id>` (protected)
 
-### PUT `/api/appointments/<appointment_id>`
-
-Update an appointment (protected). Can be used to cancel an appointment.
-
-### DELETE `/api/appointments/<appointment_id>`
-
-Cancel an appointment (protected).
+- PUT updates fields or sets `status`; setting `cancelled` stamps `cancelled_at`.
+- DELETE cancels the appointment (keeps the record with `status: "cancelled"`).
 
 ---
 
-## Care-Plans (`/api/care-plans/*`)
+## Care Plans (`/api/care-plans/*`)
 
-### GET `/api/care-plans/`
+### GET `/api/care-plans?patient_id=<id>` (protected)
 
-List care plans for a patient (protected). Optional `patient_id` query parameter.
+```json
+{ "message": "Care plans retrieved", "care_plans": [ ... ], "count": 1 }
+```
 
-### POST `/api/care-plans/`
+### POST `/api/care-plans` (protected)
 
-Create a new care plan (protected).
-
-**Request:**
 ```json
 {
   "patient_id": "string",
   "title": "string",
   "description": "string (optional)",
+  "status": "active | completed | archived (default active)",
   "follow_up_tasks": [
     {
-      "description": "string",
-      "due_date": "ISO date string",
-      "completed": "boolean"
+      "title": "string",
+      "due_at": "ISO 8601 date-time",
+      "timezone": "IANA name (default UTC)",
+      "notes": "string (optional)"
     }
   ]
 }
 ```
 
-**Success (201 Created):**
+`description` is accepted as an alias for a follow-up `title`, and `due_date`
+for `due_at`.
+
+- `201 Created`: `{ "message": "...", "care_plan_id": "...", "follow_up_ids": [ "..." ] }`
+
+### GET `/api/care-plans/<care_plan_id>` (protected)
+
+```json
+{ "message": "Care plan retrieved", "care_plan": { ... }, "follow_ups": [ ... ] }
+```
+
+### PUT `/api/care-plans/<care_plan_id>` (protected)
+
+Updates `title`, `description`, `status`, and/or follow-up statuses:
+
 ```json
 {
-  "message": "Care plan created successfully",
-  "care_plan_id": "string"
+  "status": "active | completed | archived",
+  "follow_up_tasks": [ { "id": "string", "status": "pending | completed | cancelled" } ]
 }
 ```
 
-### GET `/api/care-plans/<care_plan_id>`
-
-Get a specific care plan (protected).
-
-### PUT `/api/care-plans/<care_plan_id>`
-
-Update a care plan (protected). Updates follow-up task statuses.
+Follow-up transitions are validated (`pending -> completed|cancelled`,
+`completed|cancelled -> pending`). A care plan can only move to `completed`
+when every follow-up is `completed` or `cancelled`; otherwise `409 conflict`.
 
 ---
 
 ## Notifications (`/api/notifications/*`)
 
-### GET `/api/notifications/`
+`type` is the notification category from the database schema:
+`medication`, `appointment`, `care_plan`, or `follow_up`.
+`status` is `pending`, `read`, or `dismissed`.
 
-List the current user's in-app notifications (protected). JWT required.
+### GET `/api/notifications` (protected)
 
-**Success (200 OK):**
+Returns the caller's own notifications. Optional query filters:
+`?status=...`, `?type=...`, `?patient_id=...`.
+
 ```json
 {
   "message": "Notifications retrieved",
   "notifications": [
     {
       "id": "string",
-      "type": "upcoming" | "due" | "overdue",
+      "type": "medication",
+      "title": "string",
       "message": "string",
-      "due_date": "ISO datetime string (optional)",
-      "read": "boolean"
+      "related_id": "string",
+      "scheduled_for": "ISO 8601 date-time",
+      "timezone": "UTC",
+      "status": "pending",
+      "read": false
     }
-  ]
+  ],
+  "count": 1
 }
 ```
 
-### POST `/api/notifications/`
+### POST `/api/notifications` (protected)
 
-Create a new notification (protected).
-
-**Request:**
 ```json
 {
-  "type": "upcoming" | "due" | "overdue",
+  "type": "medication | appointment | care_plan | follow_up",
+  "title": "string",
   "message": "string",
-  "due_date": "ISO datetime string (optional)"
+  "patient_id": "string (required for caregivers, defaults to self for patients)",
+  "scheduled_for": "ISO 8601 date-time (default now)",
+  "timezone": "IANA name (default UTC)",
+  "related_id": "string (optional)"
 }
 ```
 
-**Success (201 Created):**
-```json
-{
-  "message": "Notification created successfully",
-  "notification_id": "string"
-}
-```
+- `201 Created`: `{ "message": "...", "notification_id": "..." }`
+
+### GET / PUT / DELETE `/api/notifications/<notification_id>` (protected)
+
+- GET: returns the notification; `403` when it belongs to another user.
+- PUT: accepts `read` (boolean), `status`, `title`, `message`, `scheduled_for`,
+  `timezone`; marking read stamps `read_at`.
+- DELETE: soft-dismisses the notification (`status: "dismissed"`).
 
 ---
 
 ## Time & Date Handling
 
-- All date/time values are stored as ISO 8601 strings with an explicit time zone.
-- Time zone format: IANA time zone names (e.g., `UTC`, `America/New_York`) or `UTC`.
-- Server interprets all date/times in the context of the patient's or user's assigned time zone.
-- Reminder states:
-  - **Upcoming:** Scheduled time is in the future
-  - **Due:** Scheduled time is within the current window
-  - **Overdue:** Scheduled time has passed
+- Instants are stored as timezone-aware UTC and serialized as ISO 8601 with `Z`.
+- Calendar-only values (for example `date_of_birth`, `start_date`) use `YYYY-MM-DD`.
+- Every scheduled record carries an IANA time-zone name; `schedule_times` use `HH:MM`.
+- Reminder states (`upcoming`, `due`, `overdue`) are derived by the care-workflow
+  module; they are not stored as the notification `type`.
 
 ---
 
 ## Authorization Rules
 
-- **Patients** can access their own records only.
-- **Caregivers** can access only patients who have explicitly authorized them via `/api/caregivers/*`.
-- **All patient-specific requests** are enforced server-side. The patient ID from the URL must match an authorized relationship.
-- Revoked caregiver access is immediately denied on subsequent protected requests.
+- A **patient** can access only their own records.
+- A **caregiver** can access only patients with an `active` caregiver link.
+- Authorization is enforced server-side on every patient-scoped request; a
+  supplied `patient_id` is never trusted on its own.
+- Revoked caregiver links are denied immediately.
 
 ---
 
 ## Synthetic Data Note
 
-- All development, tests, screenshots, and demos must use synthetic patient records.
-- No real personal or medical data should be used.
+All development, tests, screenshots and demos must use synthetic records. No
+real personal or medical data may be used.

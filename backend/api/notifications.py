@@ -1,131 +1,273 @@
-"""Notifications Blueprint for CareBridge"""
+"""Notifications Blueprint for CareBridge."""
 
-import re
-from flask import Blueprint, request, jsonify, current_app
+from bson import ObjectId
+from flask import Blueprint, jsonify, request
+
+from api.common import (
+    bad_request,
+    body,
+    forbidden,
+    instant,
+    missing_fields,
+    not_found,
+    unknown_fields,
+    valid_timezone,
+)
+from repo import (
+    can_access_patient,
+    get_db,
+    object_id,
+    oid_str,
+    serialize_notification,
+    utcnow,
+)
+from security import auth_required, current_user
 
 notifications_bp = Blueprint("notifications", __name__)
 
-# Allowed fields for notification (whitelist for validation)
-NOTIFICATION_ALLOWED_FIELDS = {"type", "message", "due_date", "time_zone", "related_entity_id", "is_read"}
+NOTIFICATION_FIELDS = {
+    "patient_id",
+    "type",
+    "title",
+    "message",
+    "scheduled_for",
+    "due_date",
+    "timezone",
+    "time_zone",
+    "related_id",
+    "related_entity_id",
+    "status",
+    "read",
+    "is_read",
+}
+TYPE_VALUES = ("medication", "appointment", "care_plan", "follow_up")
+STATUS_VALUES = ("pending", "read", "dismissed")
+
+
+def _timezone(data):
+    return data.get("timezone") or data.get("time_zone") or "UTC"
 
 
 @notifications_bp.route("", methods=["GET"], strict_slashes=False)
+@auth_required
 def list_notifications():
-    """List notifications for the current user (protected - requires authentication)."""
-    # TODO: Implement with JWT authentication and DB query
-    # - Filter by current user
-    # - Return upcoming, due, and overdue notifications
-    # - Support pagination and filtering by status (upcoming/due/overdue)
+    """List the current user's in-app notifications."""
+    user = current_user()
+    query = {"user_id": user["_id"]}
+
+    status = request.args.get("status")
+    if status:
+        if status not in STATUS_VALUES:
+            return bad_request(f"status must be one of: {', '.join(STATUS_VALUES)}")
+        query["status"] = status
+
+    notification_type = request.args.get("type")
+    if notification_type:
+        if notification_type not in TYPE_VALUES:
+            return bad_request(f"type must be one of: {', '.join(TYPE_VALUES)}")
+        query["type"] = notification_type
+
     patient_id = request.args.get("patient_id")
-    return jsonify({
-        "message": "List notifications endpoint - to be implemented with DB and JWT",
-        "patient_id": patient_id,
-        "notifications": [],
-        "count": 0,
-    }), 200
+    if patient_id:
+        target = object_id(patient_id)
+        if target is None or not can_access_patient(user, target):
+            return forbidden()
+        query["patient_user_id"] = target
+
+    docs = list(get_db().notifications.find(query).sort("scheduled_for", 1))
+    return jsonify(
+        {
+            "message": "Notifications retrieved",
+            "notifications": [serialize_notification(doc) for doc in docs],
+            "count": len(docs),
+        }
+    ), 200
 
 
 @notifications_bp.route("", methods=["POST"], strict_slashes=False)
+@auth_required
 def create_notification():
-    """Create a new notification."""
-    data = request.get_json(silent=True)
-    if not data:
-        return jsonify({"error": "bad_request", "message": "JSON body required"}), 400
+    """Create an in-app notification for the current user."""
+    user = current_user()
+    data = body()
+    if data is None:
+        return bad_request("JSON body required")
+    error = unknown_fields(data, NOTIFICATION_FIELDS)
+    if error:
+        return error
+    error = missing_fields(data, ("type", "title", "message"))
+    if error:
+        return error
 
-    # Validate required fields
-    if "type" not in data:
-        return jsonify({"error": "validation_error", "message": "type is required"}), 400
+    if data["type"] not in TYPE_VALUES:
+        return bad_request(f"type must be one of: {', '.join(TYPE_VALUES)}")
 
-    # Whitelist validation - only allow known fields
-    unsafe_fields = set(data.keys()) - NOTIFICATION_ALLOWED_FIELDS
-    if unsafe_fields:
-        return jsonify({
-            "error": "validation_error",
-            "message": f"Invalid fields: {', '.join(unsafe_fields)}",
-        }), 400
+    if data.get("patient_id"):
+        patient_id = object_id(data["patient_id"])
+        if patient_id is None:
+            return bad_request("patient_id is not a valid id")
+    elif user.get("role") == "patient":
+        patient_id = user["_id"]
+    else:
+        return bad_request("patient_id is required for a caregiver")
+    if not can_access_patient(user, patient_id):
+        return forbidden()
 
-    # TODO: Implement notification creation with DB storage
-    # - Store notification with type, message, and due date
-    # - Server-side validation of all fields
-    # - Authorization check (only owner can create notifications for their patient)
-    # - Validate time_zone format if provided
-    # - Store in MongoDB
+    scheduled_for = instant(data.get("scheduled_for") or data.get("due_date"))
+    if data.get("scheduled_for") or data.get("due_date"):
+        if scheduled_for is None:
+            return bad_request("scheduled_for must be an ISO 8601 date-time")
+    else:
+        scheduled_for = utcnow()
 
-    # Placeholder response with generated ID format
-    notification_id = f"notif_{hash(str(data)) % 100000:05d}"
+    timezone = _timezone(data)
+    if not valid_timezone(timezone):
+        return bad_request("timezone must be a valid IANA time zone")
+    status = data.get("status") or "pending"
+    if status not in STATUS_VALUES:
+        return bad_request(f"status must be one of: {', '.join(STATUS_VALUES)}")
+    related_id = object_id(data.get("related_id") or data.get("related_entity_id"))
+    if related_id is None:
+        related_id = ObjectId()
 
-    return jsonify({
-        "message": "Notification created successfully",
-        "notification_id": notification_id,
-        "data": {k: v for k, v in data.items() if k in NOTIFICATION_ALLOWED_FIELDS},
-    }), 201
+    now = utcnow()
+    doc = {
+        "user_id": user["_id"],
+        "patient_user_id": patient_id,
+        "type": data["type"],
+        "title": str(data["title"]).strip(),
+        "message": str(data["message"]).strip(),
+        "related_id": related_id,
+        "scheduled_for": scheduled_for,
+        "timezone": timezone,
+        "status": status,
+        "created_at": now,
+        "updated_at": now,
+    }
+    if status == "read":
+        doc["read_at"] = now
+
+    result = get_db().notifications.insert_one(doc)
+    return jsonify(
+        {
+            "message": "Notification created successfully",
+            "notification_id": oid_str(result.inserted_id),
+        }
+    ), 201
 
 
 @notifications_bp.route("/<notification_id>", methods=["GET"], strict_slashes=False)
+@auth_required
 def get_notification(notification_id):
-    """Get a specific notification."""
-    # Validate notification_id format
-    if not re.match(r"^notif_[a-zA-Z0-9]+$", notification_id):
-        return jsonify({"error": "not_found", "message": "Invalid notification ID format"}), 404
-
-    # TODO: Implement with server-side authorization
-    # - Enforce: patients can only access their own notifications
-    # - Look up notification in MongoDB by ID
-
-    return jsonify({
-        "message": f"Notification {notification_id} retrieved",
-        "notification_id": notification_id,
-        "data": {
-            "type": "placeholder_type",
-            "message": "Placeholder notification message",
-            "is_read": False,
-        },
-    }), 200
+    """Return one of the current user's notifications."""
+    user = current_user()
+    target = object_id(notification_id)
+    if target is None:
+        return not_found("Notification not found")
+    doc = get_db().notifications.find_one({"_id": target})
+    if not doc:
+        return not_found("Notification not found")
+    if doc.get("user_id") != user["_id"]:
+        return forbidden()
+    return jsonify(
+        {
+            "message": "Notification retrieved",
+            "notification": serialize_notification(doc),
+        }
+    ), 200
 
 
 @notifications_bp.route("/<notification_id>", methods=["PUT"], strict_slashes=False)
+@auth_required
 def update_notification(notification_id):
-    """Update a notification (mark as read, etc.)."""
-    data = request.get_json(silent=True)
-    if not data:
-        return jsonify({"error": "bad_request", "message": "JSON body required"}), 400
+    """Mark a notification read/unread or update its content."""
+    user = current_user()
+    target = object_id(notification_id)
+    if target is None:
+        return not_found("Notification not found")
+    db = get_db()
+    doc = db.notifications.find_one({"_id": target})
+    if not doc:
+        return not_found("Notification not found")
+    if doc.get("user_id") != user["_id"]:
+        return forbidden()
 
-    # Validate notification_id format
-    if not re.match(r"^notif_[a-zA-Z0-9]+$", notification_id):
-        return jsonify({"error": "not_found", "message": "Invalid notification ID format"}), 404
+    data = body()
+    if data is None:
+        return bad_request("JSON body required")
+    error = unknown_fields(data, NOTIFICATION_FIELDS - {"patient_id", "type"})
+    if error:
+        return error
 
-    # Whitelist validation
-    unsafe_fields = set(data.keys()) - NOTIFICATION_ALLOWED_FIELDS
-    if unsafe_fields:
-        return jsonify({
-            "error": "validation_error",
-            "message": f"Invalid fields: {', '.join(unsafe_fields)}",
-        }), 400
+    now = utcnow()
+    updates = {}
+    if "title" in data:
+        if not str(data["title"]).strip():
+            return bad_request("title must not be empty")
+        updates["title"] = str(data["title"]).strip()
+    if "message" in data:
+        if not str(data["message"]).strip():
+            return bad_request("message must not be empty")
+        updates["message"] = str(data["message"]).strip()
+    scheduled = data.get("scheduled_for") or data.get("due_date")
+    if scheduled is not None:
+        parsed = instant(scheduled)
+        if parsed is None:
+            return bad_request("scheduled_for must be an ISO 8601 date-time")
+        updates["scheduled_for"] = parsed
+    if "timezone" in data or "time_zone" in data:
+        timezone = _timezone(data)
+        if not valid_timezone(timezone):
+            return bad_request("timezone must be a valid IANA time zone")
+        updates["timezone"] = timezone
 
-    # TODO: Implement update with DB storage and authorization
-    # - Validate fields
-    # - Enforce authorization (only owner can update their own notifications)
-    # - Update MongoDB document (e.g., mark is_read = True)
+    read = data.get("read", data.get("is_read"))
+    if read is not None:
+        status = "read" if read else "pending"
+    else:
+        status = data.get("status")
+    if status is not None:
+        if status not in STATUS_VALUES:
+            return bad_request(f"status must be one of: {', '.join(STATUS_VALUES)}")
+        updates["status"] = status
+        if status == "read":
+            updates["read_at"] = now
+        else:
+            db.notifications.update_one({"_id": target}, {"$unset": {"read_at": ""}})
 
-    return jsonify({
-        "message": f"Notification {notification_id} updated successfully",
-        "notification_id": notification_id,
-        "updated_fields": list(data.keys()),
-    }), 200
+    updates["updated_at"] = now
+    db.notifications.update_one({"_id": target}, {"$set": updates})
+    return jsonify(
+        {
+            "message": "Notification updated successfully",
+            "notification_id": oid_str(target),
+        }
+    ), 200
 
 
 @notifications_bp.route("/<notification_id>", methods=["DELETE"], strict_slashes=False)
-def delete_notification(notification_id):
-    """Delete/ dismiss a notification."""
-    # Validate notification_id format
-    if not re.match(r"^notif_[a-zA-Z0-9]+$", notification_id):
-        return jsonify({"error": "not_found", "message": "Invalid notification ID format"}), 404
+@auth_required
+def dismiss_notification(notification_id):
+    """Dismiss one of the current user's notifications."""
+    user = current_user()
+    target = object_id(notification_id)
+    if target is None:
+        return not_found("Notification not found")
+    db = get_db()
+    doc = db.notifications.find_one({"_id": target})
+    if not doc:
+        return not_found("Notification not found")
+    if doc.get("user_id") != user["_id"]:
+        return forbidden()
 
-    # TODO: Implement deletion with authorization
-    # - Enforce: patients can only delete their own notifications
-    # - Remove from MongoDB
-
-    return jsonify({
-        "message": f"Notification {notification_id} dismissed successfully",
-        "notification_id": notification_id,
-    }), 200
+    now = utcnow()
+    db.notifications.update_one(
+        {"_id": target},
+        {"$set": {"status": "dismissed", "updated_at": now}},
+    )
+    return jsonify(
+        {
+            "message": "Notification dismissed successfully",
+            "notification_id": oid_str(target),
+        }
+    ), 200

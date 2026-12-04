@@ -10,10 +10,15 @@
 
 | Date (YYYY-MM-DD) | Task ID | Owner | Branch | Commit Hash | Verification Status | Summary |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| 2026-12-04 | BE-01 | Karthik | `feature/backend` | `Uncommitted` | PASSED | Flask app scaffold with API blueprints |
-| 2026-12-04 | BE-02 | Karthik | `feature/backend` | `f196b4b` | PASSED | API contract and error standards |
-| 2026-12-04 | BE-03 | Karthik | `feature/backend` | `96efca0` | PASSED | Patient profile CRUD API |
-| 2026-12-04 | BE-04 | Karthik | `feature/backend` | `Uncommitted` | PASSED | Medication schedule CRUD API |
+| 2026-12-04 | BE-01 | Karthik | `feature/backend-api` | `Uncommitted` | PASSED | Flask app scaffold with API blueprints |
+| 2026-12-04 | BE-02 | Karthik | `feature/backend-api` | `Uncommitted` | PASSED | API contract and consistent JSON error standards |
+| 2026-12-04 | BE-03 | Karthik | `feature/backend-api` | `Uncommitted` | PASSED | Patient profile CRUD API with authorization |
+| 2026-12-04 | BE-04 | Karthik | `feature/backend-api` | `Uncommitted` | PASSED | Medication schedule CRUD API |
+| 2026-12-04 | BE-05 | Karthik | `feature/backend-api` | `Uncommitted` | PASSED | Appointment create/read/update/cancel API |
+| 2026-12-04 | BE-06 | Karthik | `feature/backend-api` | `Uncommitted` | PASSED | Care-plan and follow-up API |
+| 2026-12-04 | BE-07 | Karthik | `feature/backend-api` | `Uncommitted` | PASSED | In-app notifications API |
+| 2026-12-04 | BE-08 | Karthik | `feature/backend-api` | `Uncommitted` | PASSED | JWT auth and MongoDB repository wiring |
+| 2026-12-04 | BE-09 | Karthik | `feature/backend-api` | `Uncommitted` | PASSED | API tests (34 pytest tests) |
 | 2026-12-04 | DB-01 | Vivek | `feature/database-auth` | `8add05f` | PASSED (unit) / NOT RUN (live Mongo) | MongoDB connection, schemas, validators and indexes |
 
 ---
@@ -252,5 +257,57 @@
   - Cross-collection role checks must be enforced in the repository/service layer during DB-04/DB-05.
   - Karthik should merge Flask and CORS dependencies into `backend/requirements.txt` during BE-01.
   - Live MongoDB validation remains to be run once a MongoDB instance is available.
+
+### [BE-01..BE-09] — Backend REST API Completion
+- **Date:** 2026-12-04
+- **Owner:** Karthik
+- **Branch:** `feature/backend-api`
+- **Commit:** `Uncommitted`
+- **Files Created:**
+  - `backend/__init__.py`
+  - `backend/repo.py`
+  - `backend/security.py`
+  - `backend/api/common.py`
+  - `backend/tests/conftest.py`
+  - `backend/tests/test_api.py`
+  - `docs/contributions/Karthik.md`
+- **Files Modified:**
+  - `backend/app.py`
+  - `backend/api/auth.py`
+  - `backend/api/patients.py`
+  - `backend/api/caregivers.py`
+  - `backend/api/medications.py`
+  - `backend/api/appointments.py`
+  - `backend/api/care_plans.py`
+  - `backend/api/notifications.py`
+  - `backend/requirements.txt`
+  - `backend/requirements-dev.txt`
+  - `backend/.env.example`
+  - `docs/api-contract.md`
+  - `Task Split.md`
+  - `CareBridge Task Completion Log.md`
+- **What Was Completed:**
+  - BE-01: application factory registers all blueprints, CORS, health check and JSON error handlers.
+  - BE-02: consistent `{error, message}` responses for 400/401/403/404/405/409/500 and JWT failures; contract aligned to the merged database schema.
+  - BE-03: patient profile create/read/update with per-field validation and server-side authorization.
+  - BE-04: medication CRUD with schedule-time, date and IANA time-zone validation.
+  - BE-05: appointment create/read/update/cancel, including `cancelled_at`.
+  - BE-06: care-plan creation with nested follow-ups and transition-guarded status updates.
+  - BE-07: per-user in-app notification create/list/read/dismiss with ownership checks.
+  - BE-08: Werkzeug password hashing, Flask-JWT-Extended tokens, role checks and MongoDB repository access; `patient_id` is the patient's user id.
+  - BE-09: pytest API suite using `mongomock` (no live MongoDB required).
+- **Verification & Tests:**
+  | Check | Command | Result |
+  | :--- | :--- | :--- |
+  | API + DB unit tests | `cd backend; python -m pytest -q` | PASSED (34 tests) |
+  | QA regression suite | `python -m unittest discover -s tests -t .` | PASSED (50 tests, 1 skipped) |
+  | Package import | `python -c "from backend.app import create_app; create_app({'TESTING': True})"` | PASSED |
+  | Live MongoDB | Manual run against a MongoDB instance | NOT RUN — no local MongoDB server |
+- **Notes / Decisions / Blockers:**
+  - Tests inject an in-memory database through `app.config["DB"]`; production reads Vivek's cached `database.connection.get_database()`.
+  - `patient_id` in every API path/body is the patient user's id (`patients.user_id`), matching `patient_user_id` in the database schema.
+  - Notification `type` follows the database enum (`medication`, `appointment`, `care_plan`, `follow_up`); reminder state is not stored as `type`.
+  - `backend/__init__.py` puts `backend/` on `sys.path` so the existing top-level `database.*` imports resolve when the app is imported as `backend.app`.
+  - No push or merge to `main` was performed for this work.
 
 *(Append verified entries below in chronological order.)*
