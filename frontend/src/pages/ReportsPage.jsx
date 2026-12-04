@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import api, { getErrorMessage } from '../api/client'
 import { useAuth } from '../context/AuthContext'
+import { AttachmentGallery, PhotoUploadZone } from '../components/PhotoUploadZone'
 import {
   EmptyState,
   ErrorBanner,
@@ -21,11 +22,11 @@ import {
 
 const REPORT_TYPES = [
   { value: 'lab', label: 'Lab Result' },
-  { value: 'imaging', label: 'Imaging' },
+  { value: 'imaging', label: 'Imaging / X-Ray / Scan' },
   { value: 'clinical_note', label: 'Clinical Note' },
   { value: 'discharge_summary', label: 'Discharge Summary' },
-  { value: 'vitals', label: 'Vitals' },
-  { value: 'other', label: 'Other' },
+  { value: 'vitals', label: 'Vitals Chart' },
+  { value: 'other', label: 'Other Document' },
 ]
 
 export default function ReportsPage() {
@@ -38,6 +39,7 @@ export default function ReportsPage() {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [attachments, setAttachments] = useState([])
   const [form, setForm] = useState({
     title: '',
     report_type: 'lab',
@@ -79,7 +81,7 @@ export default function ReportsPage() {
     setError('')
     setSuccess('')
     if (!targetPatientId) {
-      setError('Select a patient first.')
+      setError('Select a patient chart first.')
       return
     }
     try {
@@ -93,6 +95,7 @@ export default function ReportsPage() {
         clinician_name: form.clinician_name.trim() || undefined,
         facility: form.facility.trim() || undefined,
         caregiver_visible: form.caregiver_visible,
+        attachments,
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
       })
       setForm({
@@ -104,7 +107,8 @@ export default function ReportsPage() {
         facility: '',
         caregiver_visible: true,
       })
-      setSuccess('Medical report added.')
+      setAttachments([])
+      setSuccess('Medical report and attached photos saved.')
       await loadReports()
     } catch (err) {
       setError(getErrorMessage(err, 'Unable to create report'))
@@ -143,17 +147,17 @@ export default function ReportsPage() {
     }
   }
 
-  if (loading) return <LoadingState label="Loading medical reports..." />
+  if (loading) return <LoadingState label="Loading hospital reports and scan photos..." />
 
   if (!targetPatientId) {
     return (
       <EmptyState
         icon={FileHeart}
-        title="No accessible patient selected"
+        title="No accessible patient chart selected"
         description={
           user?.role === 'caregiver'
-            ? 'You need explicit patient approval before viewing any patient reports.'
-            : 'Select a patient from the directory or top bar to inspect reports.'
+            ? 'You need explicit patient approval before viewing any patient reports or scan photos.'
+            : 'Select a patient chart from the directory or top bar to inspect reports.'
         }
       />
     )
@@ -162,13 +166,13 @@ export default function ReportsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Medical Reports &amp; Access</h1>
+        <h1 className="text-2xl font-bold text-slate-900">Medical Reports &amp; Scan Photos</h1>
         <p className="text-sm text-slate-600">
           {user?.role === 'doctor'
-            ? 'Direct clinical access — view all patient reports immediately without requiring patient approval.'
+            ? 'Direct clinical access — view all patient reports and scan photos immediately without prior patient permission.'
             : user?.role === 'caregiver'
-            ? 'Approved caregiver view — shows only reports the patient has shared with caregivers.'
-            : 'Store reports and control caregiver visibility. Doctors always have direct access so critical issues are never hidden.'}
+            ? 'Approved caregiver view — shows only reports and photos the patient has shared with caregivers.'
+            : 'Upload lab report photos, X-rays, or discharge summaries and control caregiver visibility. Doctors always retain direct access.'}
         </p>
       </div>
 
@@ -176,8 +180,8 @@ export default function ReportsPage() {
         <InfoBanner title="Direct Doctor Override Active" tone="teal">
           <span className="inline-flex items-center gap-1.5">
             <Stethoscope className="h-3.5 w-3.5" aria-hidden="true" />
-            You are viewing all reports for this patient without prior patient permission—including
-            reports restricted from caregivers. Every view is logged in the audit trail below.
+            You are viewing all reports and uploaded scan photos for this patient without prior
+            patient permission—including reports restricted from caregivers.
           </span>
         </InfoBanner>
       )}
@@ -185,7 +189,8 @@ export default function ReportsPage() {
       {user?.role === 'caregiver' && (
         <InfoBanner title="Caregiver Visibility Filter" tone="amber">
           You have active caregiver approval for this patient. Reports marked private from
-          caregivers are hidden from this view and visible only to the patient and doctors.
+          caregivers (and their photos) are hidden from this view and visible only to the patient
+          and doctors.
         </InfoBanner>
       )}
 
@@ -194,11 +199,13 @@ export default function ReportsPage() {
 
       <form
         onSubmit={handleCreate}
-        className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
+        className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs"
       >
         <div className="flex items-center gap-2">
           <Plus className="h-4 w-4 text-teal-600" aria-hidden="true" />
-          <h2 className="text-sm font-bold text-slate-900">Add Medical Report</h2>
+          <h2 className="text-sm font-bold text-slate-900">
+            Upload Report Photos &amp; Clinical Details
+          </h2>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
@@ -212,7 +219,7 @@ export default function ReportsPage() {
               required
               value={form.title}
               onChange={(e) => setForm({ ...form, title: e.target.value })}
-              placeholder="e.g. Complete Blood Count"
+              placeholder="e.g. Complete Blood Count / Chest X-Ray"
               className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
             />
           </div>
@@ -251,14 +258,14 @@ export default function ReportsPage() {
 
           <div>
             <label htmlFor="rep-facility" className="mb-1 block text-xs font-semibold text-slate-700">
-              Facility / Lab
+              Hospital / Lab facility
             </label>
             <input
               id="rep-facility"
               type="text"
               value={form.facility}
               onChange={(e) => setForm({ ...form, facility: e.target.value })}
-              placeholder="City Clinic"
+              placeholder="City General Hospital"
               className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
             />
           </div>
@@ -274,7 +281,7 @@ export default function ReportsPage() {
             required
             value={form.summary}
             onChange={(e) => setForm({ ...form, summary: e.target.value })}
-            placeholder="Describe the report summary..."
+            placeholder="Describe what this report or uploaded photo shows..."
             className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
           />
         </div>
@@ -288,10 +295,18 @@ export default function ReportsPage() {
             rows={2}
             value={form.findings}
             onChange={(e) => setForm({ ...form, findings: e.target.value })}
-            placeholder="Lab values or clinician notes..."
+            placeholder="Lab values, observations, or discharge instructions..."
             className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
           />
         </div>
+
+        <PhotoUploadZone
+          patientId={targetPatientId}
+          category="report"
+          attachments={attachments}
+          onChange={setAttachments}
+          label="Upload Photos of Lab Reports, Scans, or Discharge Papers"
+        />
 
         {user?.role !== 'caregiver' && (
           <label className="flex items-center gap-2.5 text-xs font-medium text-slate-700">
@@ -302,8 +317,8 @@ export default function ReportsPage() {
               className="h-4 w-4 rounded border-slate-300 text-teal-600"
             />
             <span>
-              Allow approved caregivers to view this report (unchecked = hidden from caregivers,{' '}
-              <strong>doctors still have direct access</strong>)
+              Allow approved caregivers to view this report &amp; photos (unchecked = hidden from
+              caregivers, <strong>doctors still have direct access</strong>)
             </span>
           </label>
         )}
@@ -312,9 +327,9 @@ export default function ReportsPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="rounded-xl bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-60"
+            className="rounded-xl bg-gradient-to-r from-teal-600 to-sky-600 px-5 py-2.5 text-xs font-semibold text-white shadow-xs hover:opacity-95 disabled:opacity-60"
           >
-            {submitting ? 'Saving...' : 'Save Report'}
+            {submitting ? 'Saving...' : 'Save Medical Report'}
           </button>
         </div>
       </form>
@@ -323,14 +338,14 @@ export default function ReportsPage() {
         <EmptyState
           icon={FileHeart}
           title="No medical reports recorded"
-          description="Add a medical report above to start tracking clinical documents."
+          description="Upload a medical report photo and summary above to build your clinical record."
         />
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-4">
           {reports.map((report) => (
             <article
               key={report.id}
-              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
+              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs"
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
@@ -345,7 +360,7 @@ export default function ReportsPage() {
                         Caregiver visible
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-medium text-indigo-700">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2.5 py-0.5 text-[11px] font-medium text-sky-800">
                         <Lock className="h-3 w-3" aria-hidden="true" />
                         Doctor &amp; Patient only (Hidden from Caregivers)
                       </span>
@@ -396,15 +411,24 @@ export default function ReportsPage() {
                   {report.findings}
                 </div>
               )}
+
+              {report.attachments && report.attachments.length > 0 && (
+                <div className="mt-4 border-t border-slate-100 pt-3">
+                  <p className="mb-2 text-xs font-bold text-slate-700">
+                    Attached Report Photos &amp; Scans ({report.attachments.length})
+                  </p>
+                  <AttachmentGallery attachments={report.attachments} />
+                </div>
+              )}
             </article>
           ))}
         </div>
       )}
 
       {(user?.role === 'patient' || user?.role === 'doctor') && (
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
           <div className="mb-3 flex items-center gap-2">
-            <History className="h-4 w-4 text-indigo-600" aria-hidden="true" />
+            <History className="h-4 w-4 text-sky-600" aria-hidden="true" />
             <h2 className="text-sm font-bold text-slate-900">
               Clinical Direct-Access Audit Log ({accessLogs.length})
             </h2>
@@ -421,7 +445,7 @@ export default function ReportsPage() {
                     <span className="font-semibold text-slate-900">
                       {log.accessor_name || 'Doctor'} ({log.accessor_email || log.accessor_role})
                     </span>
-                    <span className="ml-2 rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-700">
+                    <span className="ml-2 rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-sky-700">
                       {log.access_mode}
                     </span>
                     {log.reason && <p className="mt-0.5 text-slate-500">{log.reason}</p>}
@@ -438,4 +462,3 @@ export default function ReportsPage() {
     </div>
   )
 }
-

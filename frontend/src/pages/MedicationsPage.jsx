@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Pill, Plus, Trash2 } from 'lucide-react'
 import api, { getErrorMessage } from '../api/client'
 import { useAuth } from '../context/AuthContext'
+import { AttachmentGallery, PhotoUploadZone } from '../components/PhotoUploadZone'
 import {
   EmptyState,
   ErrorBanner,
@@ -18,6 +19,7 @@ export default function MedicationsPage() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const [attachments, setAttachments] = useState([])
   const [form, setForm] = useState({
     name: '',
     dosage_text: '',
@@ -69,6 +71,7 @@ export default function MedicationsPage() {
         start_date: form.start_date,
         timezone: form.timezone.trim() || 'UTC',
         instructions: form.instructions.trim() || undefined,
+        attachments,
       })
       setForm((prev) => ({
         ...prev,
@@ -77,7 +80,8 @@ export default function MedicationsPage() {
         frequency_text: '',
         instructions: '',
       }))
-      setSuccess('Medication schedule added.')
+      setAttachments([])
+      setSuccess('Medication schedule and photos added.')
       await loadMedications()
     } catch (err) {
       setError(getErrorMessage(err, 'Unable to add medication'))
@@ -118,7 +122,7 @@ export default function MedicationsPage() {
       <EmptyState
         icon={Pill}
         title="No patient selected"
-        description="Select an authorized patient to view or manage medication schedules."
+        description="Select an authorized patient chart to view or manage medication schedules."
       />
     )
   }
@@ -126,9 +130,10 @@ export default function MedicationsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Medication Schedules</h1>
+        <h1 className="text-2xl font-bold text-slate-900">Medications &amp; Prescription Photos</h1>
         <p className="text-sm text-slate-600">
-          Track clinician-provided medication names, schedules, and instructions.
+          Track clinician-provided medication schedules and upload photos of pill bottles or
+          prescription slips.
         </p>
       </div>
 
@@ -137,11 +142,11 @@ export default function MedicationsPage() {
 
       <form
         onSubmit={handleCreate}
-        className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
+        className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs"
       >
         <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
           <Plus className="h-4 w-4 text-teal-600" aria-hidden="true" />
-          Add Medication Schedule
+          Add Medication &amp; Bottle/Prescription Photo
         </h2>
         <div className="grid gap-3 sm:grid-cols-3">
           <div>
@@ -221,18 +226,27 @@ export default function MedicationsPage() {
               type="text"
               value={form.instructions}
               onChange={(e) => setForm({ ...form, instructions: e.target.value })}
-              placeholder="Take with meals"
+              placeholder="Take after breakfast"
               className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
             />
           </div>
         </div>
+
+        <PhotoUploadZone
+          patientId={targetPatientId}
+          category="medication"
+          attachments={attachments}
+          onChange={setAttachments}
+          label="Upload Photos of Medicine Bottle, Strip, or Prescription"
+        />
+
         <div className="flex justify-end">
           <button
             type="submit"
             disabled={saving}
-            className="rounded-xl bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-60"
+            className="rounded-xl bg-gradient-to-r from-teal-600 to-sky-600 px-5 py-2.5 text-xs font-semibold text-white shadow-xs hover:opacity-95 disabled:opacity-60"
           >
-            {saving ? 'Saving...' : 'Add Medication'}
+            {saving ? 'Saving...' : 'Save Medication'}
           </button>
         </div>
       </form>
@@ -241,20 +255,20 @@ export default function MedicationsPage() {
         <EmptyState
           icon={Pill}
           title="No medications scheduled"
-          description="Add a medication schedule above to begin tracking doses."
+          description="Add a medication schedule and optional bottle photo above."
         />
       ) : (
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-2">
           {medications.map((med) => (
             <div
               key={med.id}
-              className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
+              className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs"
             >
               <div>
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <h3 className="text-base font-bold text-slate-900">{med.name}</h3>
-                    <p className="text-xs font-medium text-teal-700">{med.dosage_text}</p>
+                    <p className="text-xs font-semibold text-teal-700">{med.dosage_text}</p>
                   </div>
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase ${
@@ -272,6 +286,15 @@ export default function MedicationsPage() {
                 <p className="text-xs text-slate-500">Starts {med.start_date}</p>
                 {med.instructions && (
                   <p className="mt-1.5 text-xs text-slate-700">{med.instructions}</p>
+                )}
+
+                {med.attachments && med.attachments.length > 0 && (
+                  <div className="mt-3 border-t border-slate-100 pt-3">
+                    <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                      Medication Photos
+                    </p>
+                    <AttachmentGallery attachments={med.attachments} />
+                  </div>
                 )}
               </div>
               <div className="mt-4 flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
@@ -298,4 +321,3 @@ export default function MedicationsPage() {
     </div>
   )
 }
-

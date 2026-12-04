@@ -8,6 +8,7 @@ from api.common import (
     forbidden,
     missing_fields,
     not_found,
+    parse_attachments,
     unknown_fields,
     valid_clock,
     valid_date,
@@ -41,6 +42,7 @@ MEDICATION_FIELDS = {
     "time_zone",
     "instructions",
     "status",
+    "attachments",
 }
 STATUS_VALUES = ("active", "stopped")
 
@@ -135,6 +137,13 @@ def create_medication():
     ):
         if value:
             doc[key] = value
+    if "attachments" in data:
+        attachments, att_err = parse_attachments(
+            data["attachments"], object_id_fn=object_id, now=now
+        )
+        if att_err:
+            return bad_request(att_err)
+        doc["attachments"] = attachments
 
     result = get_db().medications.insert_one(doc)
     return jsonify(
@@ -222,8 +231,16 @@ def update_medication(medication_id):
         if data["status"] not in STATUS_VALUES:
             return bad_request(f"status must be one of: {', '.join(STATUS_VALUES)}")
         updates["status"] = data["status"]
+    now = utcnow()
+    if "attachments" in data:
+        attachments, att_err = parse_attachments(
+            data["attachments"], object_id_fn=object_id, now=now
+        )
+        if att_err:
+            return bad_request(att_err)
+        updates["attachments"] = attachments
 
-    updates["updated_at"] = utcnow()
+    updates["updated_at"] = now
     db.medications.update_one({"_id": target}, {"$set": updates})
     return jsonify(
         {"message": "Medication updated successfully", "medication_id": oid_str(target)}

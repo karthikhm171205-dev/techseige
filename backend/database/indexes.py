@@ -17,6 +17,7 @@ from database.collections import (
     NOTIFICATIONS,
     PATIENTS,
     REPORTS,
+    UPLOADS,
     USERS,
 )
 
@@ -110,6 +111,12 @@ COLLECTION_INDEXES = {
         (
             [("accessor_user_id", ASCENDING), ("accessed_at", DESCENDING)],
             {"name": "idx_access_logs_accessor_accessed_at"},
+        ),
+    ),
+    UPLOADS: (
+        (
+            [("patient_user_id", ASCENDING), ("created_at", DESCENDING)],
+            {"name": "idx_uploads_patient_created_at"},
         ),
     ),
 }

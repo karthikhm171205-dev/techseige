@@ -184,6 +184,32 @@ Returns audit entries showing direct doctor accesses (`direct_doctor_override`) 
 
 ---
 
+## Photo & Document Uploads (`/api/uploads/*`)
+
+### POST `/api/uploads` (protected, `multipart/form-data`)
+
+Accepts `file` (`png`, `jpg`, `jpeg`, `webp`, `gif`, `pdf`, max 5 MB), optional `patient_id` (defaults to self for patients), and optional `category` (`report | medication | profile | appointment | care_plan | other`).
+
+- `201 Created`: `{ "message": "...", "attachment": { "file_id", "filename", "content_type", "size_bytes", "url", "uploaded_at" } }`
+
+### GET `/api/uploads/<upload_id>` (protected)
+
+Serves the uploaded image/PDF when the caller is authorized for the patient. Caregivers are denied (`403`) if the file belongs exclusively to a report with `caregiver_visible: false`.
+
+---
+
+## CareBridge Assistant Chatbot (`/api/assistant/*`)
+
+### POST `/api/assistant/chat` (protected)
+
+```json
+{ "message": "string", "patient_id": "string (optional)" }
+```
+
+Answers care-coordination questions using only the caller's authorized records and returns navigation actions (`{ "reply", "actions", "suggestions", "safety_note" }`). Does not diagnose, triage emergencies, or recommend dosage changes.
+
+---
+
 ## Medications (`/api/medications/*`)
 
 ### GET `/api/medications?patient_id=<id>` (protected)

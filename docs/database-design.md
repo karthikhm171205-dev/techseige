@@ -50,6 +50,7 @@ reminder workflow (QA-03).
 | `notifications` | In-app notifications for a recipient. | `user_id`, `patient_user_id`, `related_id` → `users._id` |
 | `reports` | Patient medical reports with `caregiver_visible` flag (doctors always have direct access). | `patient_user_id`, `created_by` → `users._id` |
 | `access_logs` | Audit trail recording direct doctor override accesses and caregiver reads. | `patient_user_id`, `accessor_user_id` → `users._id` |
+| `uploads` | Uploaded photos/PDFs for reports, medications, charts, appointments, and care plans. | `patient_user_id`, `uploaded_by` → `users._id` |
 
 ### Validation behavior
 

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { CheckCircle2, ClipboardList, Plus } from 'lucide-react'
 import api, { getErrorMessage } from '../api/client'
 import { useAuth } from '../context/AuthContext'
+import { AttachmentGallery, PhotoUploadZone } from '../components/PhotoUploadZone'
 import {
   EmptyState,
   ErrorBanner,
@@ -19,6 +20,7 @@ export default function CarePlansPage() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const [attachments, setAttachments] = useState([])
   const [form, setForm] = useState({
     title: '',
     description: '',
@@ -72,8 +74,10 @@ export default function CarePlansPage() {
         title: form.title.trim(),
         description: form.description.trim() || undefined,
         follow_up_tasks: followUpTasks,
+        attachments,
       })
       setForm({ title: '', description: '', taskTitle: '', taskDue: '' })
+      setAttachments([])
       setSuccess('Care plan created.')
       await loadPlans()
     } catch (err) {
@@ -116,7 +120,7 @@ export default function CarePlansPage() {
       <EmptyState
         icon={ClipboardList}
         title="No patient selected"
-        description="Select an authorized patient to view or manage care plans."
+        description="Select an authorized patient chart to view or manage care plans."
       />
     )
   }
@@ -126,7 +130,7 @@ export default function CarePlansPage() {
       <div>
         <h1 className="text-2xl font-bold text-slate-900">Care Plans &amp; Follow-Ups</h1>
         <p className="text-sm text-slate-600">
-          Coordinate recovery milestones and track follow-up tasks.
+          Coordinate recovery milestones, track follow-up tasks, and attach instruction sheets.
         </p>
       </div>
 
@@ -135,7 +139,7 @@ export default function CarePlansPage() {
 
       <form
         onSubmit={handleCreate}
-        className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
+        className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs"
       >
         <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
           <Plus className="h-4 w-4 text-teal-600" aria-hidden="true" />
@@ -195,11 +199,20 @@ export default function CarePlansPage() {
             />
           </div>
         </div>
+
+        <PhotoUploadZone
+          patientId={targetPatientId}
+          category="care_plan"
+          attachments={attachments}
+          onChange={setAttachments}
+          label="Upload Care Instructions or Discharge Sheet Photo"
+        />
+
         <div className="flex justify-end">
           <button
             type="submit"
             disabled={saving}
-            className="rounded-xl bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-60"
+            className="rounded-xl bg-gradient-to-r from-teal-600 to-sky-600 px-5 py-2.5 text-xs font-semibold text-white shadow-xs hover:opacity-95 disabled:opacity-60"
           >
             {saving ? 'Saving...' : 'Create Care Plan'}
           </button>
@@ -210,7 +223,7 @@ export default function CarePlansPage() {
         <EmptyState
           icon={ClipboardList}
           title="No care plans yet"
-          description="Create a care plan above with optional follow-up tasks."
+          description="Create a care plan above with optional follow-up tasks and instruction photos."
         />
       ) : (
         <div className="space-y-4">
@@ -219,7 +232,7 @@ export default function CarePlansPage() {
             return (
               <div
                 key={plan.id}
-                className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
+                className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
@@ -307,6 +320,12 @@ export default function CarePlansPage() {
                     ))}
                   </ul>
                 )}
+
+                {plan.attachments && plan.attachments.length > 0 && (
+                  <div className="mt-3 border-t border-slate-100 pt-3">
+                    <AttachmentGallery attachments={plan.attachments} />
+                  </div>
+                )}
               </div>
             )
           })}
@@ -315,4 +334,3 @@ export default function CarePlansPage() {
     </div>
   )
 }
-

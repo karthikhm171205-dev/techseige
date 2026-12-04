@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Plus, Trash2, UserCircle } from 'lucide-react'
 import api, { getErrorMessage } from '../api/client'
 import { useAuth } from '../context/AuthContext'
+import { PhotoUploadZone } from '../components/PhotoUploadZone'
 import {
   EmptyState,
   ErrorBanner,
@@ -17,6 +18,7 @@ const EMPTY_FORM = {
   phone: '',
   allergies_text: '',
   medical_history: [],
+  attachments: [],
 }
 
 export default function ProfilePage() {
@@ -53,6 +55,7 @@ export default function ProfilePage() {
           phone: p.phone || '',
           allergies_text: (p.allergies || []).join(', '),
           medical_history: p.medical_history || [],
+          attachments: p.attachments || [],
         })
       } catch (err) {
         if (!active) return
@@ -63,7 +66,7 @@ export default function ProfilePage() {
             full_name: user?.role === 'patient' ? user?.full_name || '' : '',
           })
         } else {
-          setError(getErrorMessage(err, 'Unable to load patient profile'))
+          setError(getErrorMessage(err, 'Unable to load patient chart'))
         }
       } finally {
         if (active) setLoading(false)
@@ -109,32 +112,33 @@ export default function ProfilePage() {
         .map((s) => s.trim())
         .filter(Boolean),
       medical_history: form.medical_history,
+      attachments: form.attachments,
     }
     try {
       setSaving(true)
       if (exists) {
         await api.put(`/patients/${targetId}`, payload)
-        setSuccess('Patient profile updated successfully.')
+        setSuccess('Patient chart and document photos updated.')
       } else {
         await api.post('/patients', payload)
         setExists(true)
-        setSuccess('Patient profile created successfully.')
+        setSuccess('Patient chart created successfully.')
       }
     } catch (err) {
-      setError(getErrorMessage(err, 'Failed to save patient profile'))
+      setError(getErrorMessage(err, 'Failed to save patient chart'))
     } finally {
       setSaving(false)
     }
   }
 
-  if (loading) return <LoadingState label="Loading patient profile..." />
+  if (loading) return <LoadingState label="Loading patient chart..." />
 
   if (!targetId) {
     return (
       <EmptyState
         icon={UserCircle}
         title="No patient selected"
-        description="Select an accessible patient from the top bar to view or update their profile."
+        description="Select an accessible patient chart from the top bar."
       />
     )
   }
@@ -143,8 +147,8 @@ export default function ProfilePage() {
     return (
       <EmptyState
         icon={UserCircle}
-        title="Patient profile not yet created"
-        description="This patient has registered an account but has not filled out their profile yet. You can still view or add medical reports on the Reports page."
+        title="Patient chart not yet created"
+        description="This patient has registered an account but has not filled out their chart yet. You can still inspect or upload medical reports on the Reports page."
       />
     )
   }
@@ -153,10 +157,10 @@ export default function ProfilePage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-slate-900">
-          Patient Profile &amp; Medical History
+          Patient Chart &amp; Medical History
         </h1>
         <p className="text-sm text-slate-600">
-          Maintain demographic details, allergies, and medical history records.
+          Maintain demographic details, allergies, medical history, and patient ID/insurance photos.
         </p>
       </div>
 
@@ -165,7 +169,7 @@ export default function ProfilePage() {
 
       <form
         onSubmit={handleSubmit}
-        className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs"
+        className="space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs"
       >
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
@@ -324,17 +328,29 @@ export default function ProfilePage() {
           </div>
         </div>
 
+        <div className="border-t border-slate-200 pt-4">
+          <h2 className="mb-2 text-sm font-bold text-slate-900">
+            Hospital ID, Insurance Card &amp; Chart Photos
+          </h2>
+          <PhotoUploadZone
+            patientId={targetId}
+            category="profile"
+            attachments={form.attachments}
+            onChange={(next) => setForm((prev) => ({ ...prev, attachments: next }))}
+            label="Upload Photos of Hospital Card, Insurance, or ID Documents"
+          />
+        </div>
+
         <div className="flex justify-end">
           <button
             type="submit"
             disabled={saving}
-            className="rounded-xl bg-teal-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-60"
+            className="rounded-xl bg-gradient-to-r from-teal-600 to-sky-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs hover:opacity-95 disabled:opacity-60"
           >
-            {saving ? 'Saving...' : exists ? 'Save changes' : 'Create profile'}
+            {saving ? 'Saving...' : exists ? 'Save Chart Changes' : 'Create Patient Chart'}
           </button>
         </div>
       </form>
     </div>
   )
 }
-

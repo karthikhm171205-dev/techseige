@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Calendar, Plus, XCircle } from 'lucide-react'
 import api, { getErrorMessage } from '../api/client'
 import { useAuth } from '../context/AuthContext'
+import { AttachmentGallery, PhotoUploadZone } from '../components/PhotoUploadZone'
 import {
   EmptyState,
   ErrorBanner,
@@ -18,6 +19,7 @@ export default function AppointmentsPage() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const [attachments, setAttachments] = useState([])
   const [form, setForm] = useState({
     title: '',
     scheduled_at: '',
@@ -66,6 +68,7 @@ export default function AppointmentsPage() {
         clinician_name: form.clinician_name.trim() || undefined,
         location: form.location.trim() || undefined,
         notes: form.notes.trim() || undefined,
+        attachments,
       })
       setForm((prev) => ({
         ...prev,
@@ -75,6 +78,7 @@ export default function AppointmentsPage() {
         location: '',
         notes: '',
       }))
+      setAttachments([])
       setSuccess('Appointment scheduled.')
       await loadAppointments()
     } catch (err) {
@@ -108,14 +112,14 @@ export default function AppointmentsPage() {
     }
   }
 
-  if (loading) return <LoadingState label="Loading appointments..." />
+  if (loading) return <LoadingState label="Loading hospital appointments..." />
 
   if (!targetPatientId) {
     return (
       <EmptyState
         icon={Calendar}
         title="No patient selected"
-        description="Select an authorized patient to view or schedule appointments."
+        description="Select an authorized patient chart to view or schedule appointments."
       />
     )
   }
@@ -123,9 +127,9 @@ export default function AppointmentsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Appointments</h1>
+        <h1 className="text-2xl font-bold text-slate-900">Hospital Appointments</h1>
         <p className="text-sm text-slate-600">
-          Schedule, review, complete, or cancel clinical visits.
+          Schedule clinic visits and attach referral slips or appointment card photos.
         </p>
       </div>
 
@@ -134,7 +138,7 @@ export default function AppointmentsPage() {
 
       <form
         onSubmit={handleCreate}
-        className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
+        className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xs"
       >
         <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
           <Plus className="h-4 w-4 text-teal-600" aria-hidden="true" />
@@ -197,7 +201,7 @@ export default function AppointmentsPage() {
           </div>
           <div>
             <label htmlFor="appt-loc" className="mb-1 block text-xs font-semibold text-slate-700">
-              Location
+              Hospital / Ward location
             </label>
             <input
               id="appt-loc"
@@ -222,11 +226,20 @@ export default function AppointmentsPage() {
             />
           </div>
         </div>
+
+        <PhotoUploadZone
+          patientId={targetPatientId}
+          category="appointment"
+          attachments={attachments}
+          onChange={setAttachments}
+          label="Upload Referral Slip or Appointment Card Photo"
+        />
+
         <div className="flex justify-end">
           <button
             type="submit"
             disabled={saving}
-            className="rounded-xl bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-60"
+            className="rounded-xl bg-gradient-to-r from-teal-600 to-sky-600 px-5 py-2.5 text-xs font-semibold text-white shadow-xs hover:opacity-95 disabled:opacity-60"
           >
             {saving ? 'Scheduling...' : 'Create Appointment'}
           </button>
@@ -244,50 +257,58 @@ export default function AppointmentsPage() {
           {appointments.map((appt) => (
             <div
               key={appt.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
+              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs"
             >
-              <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="text-sm font-bold text-slate-900">{appt.title}</h3>
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase ${
-                      appt.status === 'scheduled'
-                        ? 'bg-sky-50 text-sky-700'
-                        : appt.status === 'completed'
-                        ? 'bg-emerald-50 text-emerald-700'
-                        : 'bg-rose-50 text-rose-700'
-                    }`}
-                  >
-                    {appt.status}
-                  </span>
-                </div>
-                <p className="mt-1 text-xs text-slate-600">
-                  {new Date(appt.scheduled_at).toLocaleString()} ({appt.timezone})
-                  {appt.duration_minutes ? ` • ${appt.duration_minutes} mins` : ''}
-                </p>
-                {(appt.clinician_name || appt.location) && (
-                  <p className="text-xs text-slate-500">
-                    {[appt.clinician_name, appt.location].filter(Boolean).join(' • ')}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-sm font-bold text-slate-900">{appt.title}</h3>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase ${
+                        appt.status === 'scheduled'
+                          ? 'bg-sky-50 text-sky-700'
+                          : appt.status === 'completed'
+                          ? 'bg-emerald-50 text-emerald-700'
+                          : 'bg-rose-50 text-rose-700'
+                      }`}
+                    >
+                      {appt.status}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-slate-600">
+                    {new Date(appt.scheduled_at).toLocaleString()} ({appt.timezone})
+                    {appt.duration_minutes ? ` • ${appt.duration_minutes} mins` : ''}
                   </p>
+                  {(appt.clinician_name || appt.location) && (
+                    <p className="text-xs text-slate-500">
+                      {[appt.clinician_name, appt.location].filter(Boolean).join(' • ')}
+                    </p>
+                  )}
+                </div>
+                {appt.status === 'scheduled' && (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleComplete(appt.id)}
+                      className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+                    >
+                      Complete
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleCancel(appt.id)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                    >
+                      <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                      Cancel
+                    </button>
+                  </div>
                 )}
               </div>
-              {appt.status === 'scheduled' && (
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleComplete(appt.id)}
-                    className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
-                  >
-                    Complete
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleCancel(appt.id)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
-                  >
-                    <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                    Cancel
-                  </button>
+
+              {appt.attachments && appt.attachments.length > 0 && (
+                <div className="mt-3 border-t border-slate-100 pt-3">
+                  <AttachmentGallery attachments={appt.attachments} />
                 </div>
               )}
             </div>
@@ -297,4 +318,3 @@ export default function AppointmentsPage() {
     </div>
   )
 }
-

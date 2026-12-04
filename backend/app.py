@@ -6,6 +6,7 @@ from flask import Flask, jsonify
 from flask_cors import CORS
 
 from api.appointments import appointments_bp
+from api.assistant import assistant_bp
 from api.auth import auth_bp
 from api.care_plans import care_plans_bp
 from api.caregivers import caregivers_bp
@@ -13,6 +14,7 @@ from api.medications import medications_bp
 from api.notifications import notifications_bp
 from api.patients import patients_bp
 from api.reports import reports_bp
+from api.uploads import uploads_bp
 from security import init_security
 
 
@@ -103,6 +105,10 @@ def register_blueprints(app):
         notifications_bp, url_prefix="/api/notifications", strict_slashes=False
     )
     app.register_blueprint(reports_bp, url_prefix="/api/reports", strict_slashes=False)
+    app.register_blueprint(uploads_bp, url_prefix="/api/uploads", strict_slashes=False)
+    app.register_blueprint(
+        assistant_bp, url_prefix="/api/assistant", strict_slashes=False
+    )
 
 
 if __name__ == "__main__":

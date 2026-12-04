@@ -9,6 +9,7 @@ from api.common import (
     instant,
     missing_fields,
     not_found,
+    parse_attachments,
     unknown_fields,
     valid_timezone,
 )
@@ -37,6 +38,7 @@ APPOINTMENT_FIELDS = {
     "duration_minutes",
     "notes",
     "status",
+    "attachments",
 }
 STATUS_VALUES = ("scheduled", "completed", "cancelled")
 
@@ -121,6 +123,13 @@ def create_appointment():
         doc["duration_minutes"] = duration
     if status == "cancelled":
         doc["cancelled_at"] = now
+    if "attachments" in data:
+        attachments, att_err = parse_attachments(
+            data["attachments"], object_id_fn=object_id, now=now
+        )
+        if att_err:
+            return bad_request(att_err)
+        doc["attachments"] = attachments
 
     result = get_db().appointments.insert_one(doc)
     return jsonify(
@@ -201,8 +210,16 @@ def update_appointment(appointment_id):
         updates["status"] = data["status"]
         if data["status"] == "cancelled":
             updates["cancelled_at"] = utcnow()
+    now = utcnow()
+    if "attachments" in data:
+        attachments, att_err = parse_attachments(
+            data["attachments"], object_id_fn=object_id, now=now
+        )
+        if att_err:
+            return bad_request(att_err)
+        updates["attachments"] = attachments
 
-    updates["updated_at"] = utcnow()
+    updates["updated_at"] = now
     db.appointments.update_one({"_id": target}, {"$set": updates})
     return jsonify(
         {

@@ -10,6 +10,7 @@ from api.common import (
     instant,
     missing_fields,
     not_found,
+    parse_attachments,
     unknown_fields,
     valid_timezone,
 )
@@ -31,7 +32,7 @@ from security import auth_required, current_user
 
 care_plans_bp = Blueprint("care_plans", __name__)
 
-PLAN_FIELDS = {"patient_id", "title", "description", "status", "follow_up_tasks"}
+PLAN_FIELDS = {"patient_id", "title", "description", "status", "follow_up_tasks", "attachments"}
 TASK_FIELDS = {
     "id",
     "title",
@@ -141,6 +142,13 @@ def create_care_plan():
     }
     if data.get("description"):
         plan_doc["description"] = data["description"]
+    if "attachments" in data:
+        attachments, att_err = parse_attachments(
+            data["attachments"], object_id_fn=object_id, now=now
+        )
+        if att_err:
+            return bad_request(att_err)
+        plan_doc["attachments"] = attachments
 
     plan_id = db.care_plans.insert_one(plan_doc).inserted_id
     follow_up_ids = []
@@ -216,6 +224,13 @@ def update_care_plan(care_plan_id):
         plan_updates["title"] = str(data["title"]).strip()
     if "description" in data:
         plan_updates["description"] = data["description"]
+    if "attachments" in data:
+        attachments, att_err = parse_attachments(
+            data["attachments"], object_id_fn=object_id, now=now
+        )
+        if att_err:
+            return bad_request(att_err)
+        plan_updates["attachments"] = attachments
 
     tasks = data.get("follow_up_tasks")
     if tasks is not None and not isinstance(tasks, list):

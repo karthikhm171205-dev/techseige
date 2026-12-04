@@ -84,3 +84,41 @@ def instant(value):
         return parse_datetime(value)
     except (TypeError, ValueError):
         return None
+
+
+def parse_attachments(raw, *, object_id_fn, now):
+    """Validate and normalize attachment metadata references for MongoDB storage."""
+    if raw is None:
+        return [], None
+    if not isinstance(raw, list):
+        return None, "attachments must be a list"
+    normalized = []
+    for item in raw:
+        if not isinstance(item, dict):
+            return None, "each attachment must be an object"
+        file_id = object_id_fn(item.get("file_id") or item.get("id"))
+        filename = item.get("filename")
+        content_type = item.get("content_type")
+        url = item.get("url")
+        if file_id is None or not filename or not content_type or not url:
+            return None, "each attachment requires file_id, filename, content_type, and url"
+        uploaded_at = now
+        if item.get("uploaded_at"):
+            parsed = instant(item["uploaded_at"])
+            if parsed is None:
+                return None, "attachment uploaded_at must be an ISO 8601 date-time"
+            uploaded_at = parsed
+        size_bytes = item.get("size_bytes", 0)
+        if not isinstance(size_bytes, int) or size_bytes < 0:
+            return None, "attachment size_bytes must be a non-negative integer"
+        normalized.append(
+            {
+                "file_id": file_id,
+                "filename": str(filename).strip()[:255],
+                "content_type": str(content_type).strip()[:120],
+                "url": str(url).strip()[:500],
+                "size_bytes": size_bytes,
+                "uploaded_at": uploaded_at,
+            }
+        )
+    return normalized, None

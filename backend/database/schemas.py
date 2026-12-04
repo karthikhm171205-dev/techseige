@@ -16,6 +16,7 @@ from database.collections import (
     NOTIFICATIONS,
     PATIENTS,
     REPORTS,
+    UPLOADS,
     USERS,
 )
 
@@ -59,6 +60,28 @@ TIME_ZONE_STRING = {
     "minLength": 1,
     "maxLength": 64,
 }
+ATTACHMENT_OBJECT = {
+    "bsonType": "object",
+    "required": ["file_id", "filename", "content_type", "url"],
+    "additionalProperties": False,
+    "properties": {
+        "file_id": OBJECT_ID,
+        "filename": {"bsonType": "string", "minLength": 1, "maxLength": 255},
+        "content_type": {"bsonType": "string", "minLength": 1, "maxLength": 120},
+        "url": {"bsonType": "string", "minLength": 1, "maxLength": 500},
+        "size_bytes": {"bsonType": "int", "minimum": 0},
+        "uploaded_at": UTC_DATE,
+    },
+}
+ATTACHMENT_ARRAY = {"bsonType": "array", "items": ATTACHMENT_OBJECT}
+UPLOAD_CATEGORY_VALUES = (
+    "report",
+    "medication",
+    "profile",
+    "appointment",
+    "care_plan",
+    "other",
+)
 
 
 def _schema(required, properties):
@@ -150,6 +173,7 @@ PATIENTS_SCHEMA = _schema(
             "bsonType": "array",
             "items": {"bsonType": "string", "minLength": 1, "maxLength": 120},
         },
+        "attachments": ATTACHMENT_ARRAY,
         "created_at": UTC_DATE,
         "updated_at": UTC_DATE,
     },
@@ -206,6 +230,7 @@ MEDICATIONS_SCHEMA = _schema(
         "timezone": TIME_ZONE_STRING,
         "instructions": {"bsonType": "string", "maxLength": 2000},
         "status": {"enum": list(MEDICATION_STATUS_VALUES)},
+        "attachments": ATTACHMENT_ARRAY,
         "created_by": OBJECT_ID,
         "created_at": UTC_DATE,
         "updated_at": UTC_DATE,
@@ -235,6 +260,7 @@ APPOINTMENTS_SCHEMA = _schema(
         "notes": {"bsonType": "string", "maxLength": 2000},
         "status": {"enum": list(APPOINTMENT_STATUS_VALUES)},
         "cancelled_at": UTC_DATE,
+        "attachments": ATTACHMENT_ARRAY,
         "created_by": OBJECT_ID,
         "created_at": UTC_DATE,
         "updated_at": UTC_DATE,
@@ -256,6 +282,7 @@ CARE_PLANS_SCHEMA = _schema(
         "title": {"bsonType": "string", "minLength": 1, "maxLength": 200},
         "description": {"bsonType": "string", "maxLength": 4000},
         "status": {"enum": list(CARE_PLAN_STATUS_VALUES)},
+        "attachments": ATTACHMENT_ARRAY,
         "created_by": OBJECT_ID,
         "created_at": UTC_DATE,
         "updated_at": UTC_DATE,
@@ -347,6 +374,7 @@ REPORTS_SCHEMA = _schema(
         "timezone": TIME_ZONE_STRING,
         "caregiver_visible": {"bsonType": "bool"},
         "notes": {"bsonType": "string", "maxLength": 2000},
+        "attachments": ATTACHMENT_ARRAY,
         "created_by": OBJECT_ID,
         "created_at": UTC_DATE,
         "updated_at": UTC_DATE,
@@ -375,6 +403,29 @@ ACCESS_LOGS_SCHEMA = _schema(
     },
 )
 
+UPLOADS_SCHEMA = _schema(
+    [
+        "patient_user_id",
+        "uploaded_by",
+        "filename",
+        "stored_name",
+        "content_type",
+        "size_bytes",
+        "created_at",
+    ],
+    {
+        "_id": OBJECT_ID,
+        "patient_user_id": OBJECT_ID,
+        "uploaded_by": OBJECT_ID,
+        "category": {"enum": list(UPLOAD_CATEGORY_VALUES)},
+        "filename": {"bsonType": "string", "minLength": 1, "maxLength": 255},
+        "stored_name": {"bsonType": "string", "minLength": 1, "maxLength": 255},
+        "content_type": {"bsonType": "string", "minLength": 1, "maxLength": 120},
+        "size_bytes": {"bsonType": "int", "minimum": 0},
+        "created_at": UTC_DATE,
+    },
+)
+
 COLLECTION_SCHEMAS = {
     USERS: USERS_SCHEMA,
     PATIENTS: PATIENTS_SCHEMA,
@@ -386,4 +437,5 @@ COLLECTION_SCHEMAS = {
     NOTIFICATIONS: NOTIFICATIONS_SCHEMA,
     REPORTS: REPORTS_SCHEMA,
     ACCESS_LOGS: ACCESS_LOGS_SCHEMA,
+    UPLOADS: UPLOADS_SCHEMA,
 }

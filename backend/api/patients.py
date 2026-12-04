@@ -8,6 +8,7 @@ from api.common import (
     conflict,
     forbidden,
     not_found,
+    parse_attachments,
     unknown_fields,
     valid_date,
 )
@@ -36,6 +37,7 @@ PATIENT_FIELDS = {
     "emergency_contact",
     "medical_history",
     "allergies",
+    "attachments",
 }
 
 FIELD_MAP = {
@@ -116,6 +118,13 @@ def create_patient():
     for key in ("gender", "phone", "address", "blood_group", "emergency_contact"):
         if key in data:
             doc[key] = data[key]
+    if "attachments" in data:
+        attachments, att_err = parse_attachments(
+            data["attachments"], object_id_fn=object_id, now=now
+        )
+        if att_err:
+            return bad_request(att_err)
+        doc["attachments"] = attachments
 
     result = db.patients.insert_one(doc)
     return jsonify(
@@ -228,7 +237,15 @@ def update_patient(patient_id):
     }
     if "name" in data and "full_name" not in data:
         updates["full_name"] = data["name"]
-    updates["updated_at"] = utcnow()
+    now = utcnow()
+    if "attachments" in data:
+        attachments, att_err = parse_attachments(
+            data["attachments"], object_id_fn=object_id, now=now
+        )
+        if att_err:
+            return bad_request(att_err)
+        updates["attachments"] = attachments
+    updates["updated_at"] = now
 
     db.patients.update_one({"user_id": target}, {"$set": updates})
     return jsonify(

@@ -19,6 +19,7 @@ from api.common import (
     instant,
     missing_fields,
     not_found,
+    parse_attachments,
     unknown_fields,
     valid_timezone,
 )
@@ -52,6 +53,7 @@ REPORT_FIELDS = {
     "caregiver_visible",
     "hide_from_caregivers",
     "notes",
+    "attachments",
 }
 REPORT_TYPE_VALUES = (
     "lab",
@@ -211,6 +213,13 @@ def create_report():
     for key in ("findings", "clinician_name", "facility", "notes"):
         if data.get(key):
             doc[key] = str(data[key]).strip()
+    if "attachments" in data:
+        attachments, att_err = parse_attachments(
+            data["attachments"], object_id_fn=object_id, now=now
+        )
+        if att_err:
+            return bad_request(att_err)
+        doc["attachments"] = attachments
 
     result = db.reports.insert_one(doc)
     if role == "doctor":
@@ -371,8 +380,16 @@ def update_report(report_id):
     for key in ("findings", "clinician_name", "facility", "notes"):
         if key in data:
             updates[key] = str(data[key]).strip() if data[key] is not None else ""
+    now = utcnow()
+    if "attachments" in data:
+        attachments, att_err = parse_attachments(
+            data["attachments"], object_id_fn=object_id, now=now
+        )
+        if att_err:
+            return bad_request(att_err)
+        updates["attachments"] = attachments
 
-    updates["updated_at"] = utcnow()
+    updates["updated_at"] = now
     db.reports.update_one({"_id": target}, {"$set": updates})
     return jsonify(
         {"message": "Report updated successfully", "report_id": oid_str(target)}

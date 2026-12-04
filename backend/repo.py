@@ -47,6 +47,38 @@ def _iso(value):
     return utc_iso(value) if value is not None else None
 
 
+def serialize_attachments(items):
+    result = []
+    for item in items or []:
+        if not isinstance(item, dict):
+            continue
+        result.append(
+            {
+                "file_id": oid_str(item.get("file_id")),
+                "filename": item.get("filename"),
+                "content_type": item.get("content_type"),
+                "url": item.get("url"),
+                "size_bytes": item.get("size_bytes", 0),
+                "uploaded_at": _iso(item.get("uploaded_at")),
+            }
+        )
+    return result
+
+
+def serialize_upload(doc):
+    return {
+        "file_id": oid_str(doc["_id"]),
+        "id": oid_str(doc["_id"]),
+        "patient_id": oid_str(doc.get("patient_user_id")),
+        "category": doc.get("category", "other"),
+        "filename": doc.get("filename"),
+        "content_type": doc.get("content_type"),
+        "size_bytes": doc.get("size_bytes", 0),
+        "url": f"/api/uploads/{oid_str(doc['_id'])}",
+        "uploaded_at": _iso(doc.get("created_at")),
+    }
+
+
 def serialize_user(doc):
     return {
         "id": oid_str(doc["_id"]),
@@ -73,6 +105,7 @@ def serialize_patient(doc):
         "emergency_contact": doc.get("emergency_contact"),
         "medical_history": doc.get("medical_history", []),
         "allergies": doc.get("allergies", []),
+        "attachments": serialize_attachments(doc.get("attachments", [])),
         "created_at": _iso(doc.get("created_at")),
         "updated_at": _iso(doc.get("updated_at")),
     }
@@ -91,6 +124,7 @@ def serialize_medication(doc):
         "timezone": doc.get("timezone"),
         "instructions": doc.get("instructions"),
         "status": doc.get("status"),
+        "attachments": serialize_attachments(doc.get("attachments", [])),
         "created_at": _iso(doc.get("created_at")),
         "updated_at": _iso(doc.get("updated_at")),
     }
@@ -109,6 +143,7 @@ def serialize_appointment(doc):
         "notes": doc.get("notes"),
         "status": doc.get("status"),
         "cancelled_at": _iso(doc.get("cancelled_at")),
+        "attachments": serialize_attachments(doc.get("attachments", [])),
         "created_at": _iso(doc.get("created_at")),
         "updated_at": _iso(doc.get("updated_at")),
     }
@@ -121,6 +156,7 @@ def serialize_care_plan(doc):
         "title": doc.get("title"),
         "description": doc.get("description"),
         "status": doc.get("status"),
+        "attachments": serialize_attachments(doc.get("attachments", [])),
         "created_at": _iso(doc.get("created_at")),
         "updated_at": _iso(doc.get("updated_at")),
     }
@@ -174,6 +210,7 @@ def serialize_report(doc):
         "caregiver_visible": caregiver_visible,
         "hide_from_caregivers": not caregiver_visible,
         "notes": doc.get("notes"),
+        "attachments": serialize_attachments(doc.get("attachments", [])),
         "created_by": oid_str(doc.get("created_by")),
         "created_at": _iso(doc.get("created_at")),
         "updated_at": _iso(doc.get("updated_at")),

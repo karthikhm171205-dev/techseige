@@ -10,6 +10,7 @@ FOLLOW_UPS = "follow_ups"
 NOTIFICATIONS = "notifications"
 REPORTS = "reports"
 ACCESS_LOGS = "access_logs"
+UPLOADS = "uploads"
 
 ALL_COLLECTIONS = (
     USERS,
@@ -22,4 +23,5 @@ ALL_COLLECTIONS = (
     NOTIFICATIONS,
     REPORTS,
     ACCESS_LOGS,
+    UPLOADS,
 )
