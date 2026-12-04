@@ -1,2 +1,5 @@
+Flask
+flask-cors
+PyJWT
 pymongo
 python-dotenv
