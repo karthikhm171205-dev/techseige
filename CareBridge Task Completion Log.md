@@ -42,4 +42,41 @@
 
 ## Completed Log
 
+### [BE-01] — Flask App Scaffold
+- **Date:** 2026-12-04
+- **Owner:** Karthik
+- **Branch:** `feature/backend`
+- **Commit:** `Uncommitted`
+- **Files Created:**
+  - `backend/app.py`
+  - `backend/api/__init__.py`
+  - `backend/api/auth.py`
+  - `backend/api/patients.py`
+  - `backend/api/caregivers.py`
+  - `backend/api/medications.py`
+  - `backend/api/appointments.py`
+  - `backend/api/care_plans.py`
+  - `backend/api/notifications.py`
+- **Files Modified:** none
+- **What Was Completed:**
+  - Set up Flask application factory pattern with `create_app()` function
+  - Configured CORS support for `/api/*` routes
+  - Created configuration loader with environment variable placeholders
+  - Registered all API blueprints with `/api/` prefixes (auth, patients, caregivers, medications, appointments, care-plans, notifications)
+  - Implemented `/api/health` endpoint returning JSON status
+  - Added generic error handlers (404, 405, 500)
+  - Created `__main__` entry point for running the app
+  - All endpoints include TODO comments for future DB/auth integration
+- **Verification & Tests:**
+  | Check | Command | Result |
+  | :--- | :--- | :--- |
+  | Unit / API / Build | `python -c "from backend.app import create_app; app = create_app(); print('App created successfully')"` | PASSED |
+  | Unit / API / Build | `python -c "from backend.app import create_app; app = create_app(); client = app.test_client(); resp = client.get('/api/health'); print(f'Status: {resp.status_code}\\nBody: {resp.get_json()}')"` | PASSED |
+  | Unit / API / Build | `python -c "from backend.app import create_app; app = create_app(); client = app.test_client(); resp = client.post('/api/auth/register', json={'role': 'patient'}); print(f'Status: {resp.status_code}\\nBody: {resp.get_json()}')"` | PASSED |
+- **Notes / Decisions / Blockers:**
+  - Flask==3.0.3 and flask-cors==6.0.5 installed
+  - Backend directory created as untracked files; will be committed to `feature/backend` branch
+  - All blueprints are stub endpoints with TODO comments awaiting Vivek's MongoDB models and JWT middleware
+  - No database or authentication integrated yet — coordination needed with Vivek (DB-01/DB-02) and Karthik's frontend team
+
 *(No completed tasks recorded yet. Append verified entries below in chronological order.)*
