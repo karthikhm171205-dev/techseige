@@ -10,7 +10,11 @@
 
 | Date (YYYY-MM-DD) | Task ID | Owner | Branch | Commit Hash | Verification Status | Summary |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| _TBD_ | _e.g. FE-01_ | _Name_ | _feature/..._ | _short-sha_ | _PASSED / NOT RUN_ | _Concise summary of completed task_ |
+| 2026-12-04 | BE-01 | Karthik | `feature/backend` | `Uncommitted` | PASSED | Flask app scaffold with API blueprints |
+| 2026-12-04 | BE-02 | Karthik | `feature/backend` | `f196b4b` | PASSED | API contract and error standards |
+| 2026-12-04 | BE-03 | Karthik | `feature/backend` | `96efca0` | PASSED | Patient profile CRUD API |
+| 2026-12-04 | BE-04 | Karthik | `feature/backend` | `Uncommitted` | PASSED | Medication schedule CRUD API |
+| 2026-12-04 | DB-01 | Vivek | `feature/database-auth` | `8add05f` | PASSED (unit) / NOT RUN (live Mongo) | MongoDB connection, schemas, validators and indexes |
 
 ---
 
@@ -155,7 +159,7 @@
   | Check | Command | Result |
   | :--- | :--- | :--- |
   | Unit / API / Build | `python -c "from backend.app import create_app; app = create_app(); print('App created successfully')"` | PASSED |
-  | Unit / API / Build | `python -c "from backend.app import create_app; app = create_app(); client = app.test_client(); r = client.get('/api/medications'); print(f'Status: {r.status_code}\\nBody: {r.get_json()}')"` | PASSED |
+  | Unit / API / Build | `python -c "from backend.app import create_app; app = create_app(); client = app.test_client(); r = client.get('/api/medications'); print(f'Status: {r.status_code}\nBody: {r.get_json()}')"` | PASSED |
   | Unit / API / Build | Comprehensive test of all 13 BE-04 endpoints (GET/POST/PUT/DELETE with/without trailing slash, validation, ID format, missing required field, invalid field) | PASSED |
 - **Notes / Decisions / Blockers:**
   - BE-04 builds on BE-01 scaffold; no database integration yet
@@ -209,5 +213,44 @@
   - Open interface mismatches B-01 (notification `type`), B-03 (care-plan shape), and B-04 (patient `name`/`full_name`) need Karthik and Vivek to agree.
   - B-02 blocks the full E2E journey: auth, patient, caregiver, medication, appointment, care-plan, and notification routes are still scaffold stubs.
   - B-05: Windows needs `tzdata`; declared in `tests/requirements.txt`.
+
+### [DB-01] — MongoDB Connection and Schema Design
+- **Date:** 2026-12-04
+- **Owner:** Vivek
+- **Branch:** `feature/database-auth`
+- **Commit:** `8add05f`
+- **Files Created:**
+  - `backend/database/__init__.py`
+  - `backend/database/collections.py`
+  - `backend/database/connection.py`
+  - `backend/database/schemas.py`
+  - `backend/database/indexes.py`
+  - `backend/database/setup.py`
+  - `backend/tests/test_schemas.py`
+  - `backend/tests/test_connection.py`
+  - `backend/tests/test_setup.py`
+  - `backend/requirements.txt`
+  - `backend/requirements-dev.txt`
+  - `backend/pytest.ini`
+  - `backend/.env.example`
+  - `backend/.gitignore`
+  - `docs/database-design.md`
+  - `docs/contributions/Vivek.md`
+- **What Was Completed:**
+  - Environment-driven cached MongoDB connection with configurable server-selection timeout and ping helper.
+  - Strict JSON Schema validators for all eight collections, including explicit role and status enums.
+  - Unique indexes for e-mail, patient profile and caregiver-link pairs plus query indexes for care records.
+  - Idempotent schema/index application through `create_collection` and `collMod`.
+  - UTC BSON date conventions with IANA time-zone fields and calendar-only date of birth strings.
+- **Verification & Tests:**
+  | Check | Command | Result |
+  | :--- | :--- | :--- |
+  | Unit tests | `backend/.venv/Scripts/python.exe -m pytest -q` | PASSED (19 tests) |
+  | Byte-compile | `python -m compileall -q database tests` | PASSED |
+  | Live MongoDB setup | `python -m database.setup` | NOT RUN — MongoDB/Docker not installed locally |
+- **Notes / Decisions / Blockers:**
+  - Cross-collection role checks must be enforced in the repository/service layer during DB-04/DB-05.
+  - Karthik should merge Flask and CORS dependencies into `backend/requirements.txt` during BE-01.
+  - Live MongoDB validation remains to be run once a MongoDB instance is available.
 
 *(Append verified entries below in chronological order.)*
