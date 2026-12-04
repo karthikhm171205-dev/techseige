@@ -8,6 +8,7 @@ from flask_cors import CORS
 def create_app(test_config=None):
     """Application factory pattern for CareBridge backend."""
     app = Flask(__name__)
+    app.config["STRICT_SLASHES"] = False
 
     # Configuration
     app.config["SECRET_KEY"] = os.getenv("SECRET_KEY", "dev-secret-key")
@@ -58,13 +59,13 @@ def register_blueprints(app):
     from .api.care_plans import care_plans_bp
     from .api.notifications import notifications_bp
 
-    app.register_blueprint(auth_bp, url_prefix="/api/auth")
-    app.register_blueprint(patients_bp, url_prefix="/api/patients")
-    app.register_blueprint(caregivers_bp, url_prefix="/api/caregivers")
-    app.register_blueprint(medications_bp, url_prefix="/api/medications")
-    app.register_blueprint(appointments_bp, url_prefix="/api/appointments")
-    app.register_blueprint(care_plans_bp, url_prefix="/api/care-plans")
-    app.register_blueprint(notifications_bp, url_prefix="/api/notifications")
+    app.register_blueprint(auth_bp, url_prefix="/api/auth", strict_slashes=False)
+    app.register_blueprint(patients_bp, url_prefix="/api/patients", strict_slashes=False)
+    app.register_blueprint(caregivers_bp, url_prefix="/api/caregivers", strict_slashes=False)
+    app.register_blueprint(medications_bp, url_prefix="/api/medications", strict_slashes=False)
+    app.register_blueprint(appointments_bp, url_prefix="/api/appointments", strict_slashes=False)
+    app.register_blueprint(care_plans_bp, url_prefix="/api/care-plans", strict_slashes=False)
+    app.register_blueprint(notifications_bp, url_prefix="/api/notifications", strict_slashes=False)
 
 
 if __name__ == "__main__":

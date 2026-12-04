@@ -37,7 +37,6 @@
 - **Notes / Decisions / Blockers:**
   - Any relevant technical decisions or handoff notes.
 ```
-
 ---
 
 ## Completed Log
@@ -71,8 +70,8 @@
   | Check | Command | Result |
   | :--- | :--- | :--- |
   | Unit / API / Build | `python -c "from backend.app import create_app; app = create_app(); print('App created successfully')"` | PASSED |
-  | Unit / API / Build | `python -c "from backend.app import create_app; app = create_app(); client = app.test_client(); resp = client.get('/api/health'); print(f'Status: {resp.status_code}\\nBody: {resp.get_json()}')"` | PASSED |
-  | Unit / API / Build | `python -c "from backend.app import create_app; app = create_app(); client = app.test_client(); resp = client.post('/api/auth/register', json={'role': 'patient'}); print(f'Status: {resp.status_code}\\nBody: {resp.get_json()}')"` | PASSED |
+  | Unit / API / Build | `python -c "from backend.app import create_app; app = create_app(); client = app.test_client(); resp = client.get('/api/health'); print(f'Status: {resp.status_code}\nBody: {resp.get_json()}')"` | PASSED |
+  | Unit / API / Build | `python -c "from backend.app import create_app; app = create_app(); client = app.test_client(); resp = client.post('/api/auth/register', json={'role': 'patient'}); print(f'Status: {resp.status_code}\nBody: {resp.get_json()}')"` | PASSED |
 - **Notes / Decisions / Blockers:**
   - Flask==3.0.3 and flask-cors==6.0.5 installed
   - Backend directory created as untracked files; will be committed to `feature/backend` branch
@@ -83,7 +82,7 @@
 - **Date:** 2026-12-04
 - **Owner:** Karthik
 - **Branch:** `feature/backend`
-- **Commit:** `Uncommitted`
+- **Commit:** `f196b4b`
 - **Files Created:**
   - `docs/api-contract.md`
 - **Files Modified:**
@@ -103,5 +102,36 @@
   - Error handler formats in `app.py` (404, 405, 500) are consistent with the contract's defined patterns
   - Frontend team (HM Karthik) can now reference this contract when building UI views
   - Backend team (Vivek) can use this contract when implementing MongoDB models and JWT middleware
+
+### [BE-03] — Patient Profile API
+- **Date:** 2026-12-04
+- **Owner:** Karthik
+- **Branch:** `feature/backend`
+- **Commit:** `96efca0`
+- **Files Modified:**
+  - `backend/api/patients.py`
+  - `backend/app.py`
+- **Files Created:** none
+- **What Was Completed:**
+  - Updated Patient blueprint with CRUD endpoints under `/api/patients/*`
+  - Added input validation (required `full_name`, whitelist of allowed fields)
+  - Added patient ID format validation using regex pattern `^patient_[a-zA-Z0-9]+$`
+  - Added `strict_slashes=False` to all routes for trailing slash compatibility
+  - Added server-side error responses (400 validation, 404 not found, 405 method not allowed)
+  - All endpoints include TODO comments for future MongoDB integration and JWT authentication
+  - Updated `create_app()` to set `app.config["STRICT_SLASHES"] = False` for consistent URL handling
+  - Registered `patients_bp` with `url_prefix="/api/patients"` in the app factory
+- **Verification & Tests:**
+  | Check | Command | Result |
+  | :--- | :--- | :--- |
+  | Unit / API / Build | `python -c "from backend.app import create_app; app = create_app(); print('App created successfully')"` | PASSED |
+  | Unit / API / Build | `python -c "from backend.app import create_app; app = create_app(); client = app.test_client(); r = client.get('/api/patients'); print(f'Status: {r.status_code}\nBody: {r.get_json()}')"` | PASSED |
+  | Unit / API / Build | Comprehensive test of all 12 BE-03 endpoints (GET/POST/PUT with/without trailing slash, validation, ID format) | PASSED |
+- **Notes / Decisions / Blockers:**
+  - BE-03 builds on BE-01 scaffold; no database integration yet
+  - Whitelist field validation prevents arbitrary field submission
+  - Patient ID format enforced via regex to ensure consistent API patterns
+  - Coordination needed with Vivek (DB-01/DB-02) for MongoDB model integration
+  - Coordination needed with Vivek for JWT authentication on protected endpoints
 
 *(No completed tasks recorded yet. Append verified entries below in chronological order.)*
