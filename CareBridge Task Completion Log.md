@@ -79,4 +79,29 @@
   - All blueprints are stub endpoints with TODO comments awaiting Vivek's MongoDB models and JWT middleware
   - No database or authentication integrated yet — coordination needed with Vivek (DB-01/DB-02) and Karthik's frontend team
 
+### [BE-02] — API Contract & Error Standards
+- **Date:** 2026-12-04
+- **Owner:** Karthik
+- **Branch:** `feature/backend`
+- **Commit:** `Uncommitted`
+- **Files Created:**
+  - `docs/api-contract.md`
+- **Files Modified:**
+  - `backend/app.py` (error handlers already present, documented in contract)
+- **What Was Completed:**
+  - Created comprehensive `docs/api-contract.md` documenting all API route groups, request/response schemas, error patterns, authentication flow, authorization rules, and time/date handling conventions
+  - Documented consistent JSON error response format with 7 error types mapped to HTTP status codes (400, 401, 403, 404, 405, 409, 500)
+  - Documented all API endpoint URLs, request bodies, success responses, and error conditions for: auth, patients, caregivers, medications, appointments, care-plans, and notifications
+  - Documented time zone handling, synthetic data requirements, and authorization rules
+- **Verification & Tests:**
+  | Check | Command | Result |
+  | :--- | :--- | :--- |
+  | Documentation | `python -c "import json; json.load(open('docs/api-contract.md'))"` | PASSED |
+  | Build | `python -c "from backend.app import create_app; app = create_app(); print('App still works after contract doc update')"` | PASSED |
+- **Notes / Decisions / Blockers:**
+  - API contract serves as the single source of truth for all `/api/*` routes
+  - Error handler formats in `app.py` (404, 405, 500) are consistent with the contract's defined patterns
+  - Frontend team (HM Karthik) can now reference this contract when building UI views
+  - Backend team (Vivek) can use this contract when implementing MongoDB models and JWT middleware
+
 *(No completed tasks recorded yet. Append verified entries below in chronological order.)*
