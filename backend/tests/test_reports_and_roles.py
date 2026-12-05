@@ -243,3 +243,22 @@ def test_caregiver_lists_approved_patient_and_reports_even_without_patient_profi
     assert reports_list.get_json()["count"] == 1
     assert reports_list.get_json()["reports"][0]["title"] == "OPD Prescription Photo"
 
+
+def test_access_logs_deduplicate_repeated_reads_and_support_unique_grouping(client):
+    patient_token, patient_id = patient_session(client, "dedup-pat@example.test")
+    register(client, "dedup-dr@example.test", "doctor", "Dr. Unique")
+    doctor_token = login(client, "dedup-dr@example.test")
+
+    # Repeated identical reads within 60 seconds should not create duplicate rows
+    for _ in range(3):
+        assert client.get(f"/api/patients/{patient_id}", headers=auth(doctor_token)).status_code == 200
+        assert client.get(f"/api/reports?patient_id={patient_id}", headers=auth(doctor_token)).status_code == 200
+
+    raw_logs = client.get("/api/reports/access-logs", headers=auth(patient_token)).get_json()["access_logs"]
+    assert len(raw_logs) == 2
+
+    unique_logs = client.get("/api/reports/access-logs?unique=1", headers=auth(patient_token)).get_json()["access_logs"]
+    assert len(unique_logs) == 1
+    assert unique_logs[0]["accessor_name"] == "Dr. Unique"
+    assert unique_logs[0]["access_count"] == 2
+

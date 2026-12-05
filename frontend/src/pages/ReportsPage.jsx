@@ -61,7 +61,10 @@ export default function ReportsPage() {
       const { data } = await api.get(`/reports${query}`)
       setReports(data.reports || [])
       if (user?.role === 'patient' || user?.role === 'doctor') {
-        const logRes = await api.get(`/reports/access-logs${query}`)
+        const logUrl = targetPatientId
+          ? `/reports/access-logs?patient_id=${targetPatientId}&unique=1`
+          : '/reports/access-logs?unique=1'
+        const logRes = await api.get(logUrl)
         setAccessLogs(logRes.data.access_logs || [])
       }
     } catch (err) {
@@ -453,10 +456,22 @@ export default function ReportsPage() {
                     <span className="font-semibold text-slate-900">
                       {log.accessor_name || 'Doctor'} ({log.accessor_email || log.accessor_role})
                     </span>
+                    {log.patient_name && (
+                      <span className="ml-2 text-slate-600">• {log.patient_name}</span>
+                    )}
                     <span className="ml-2 rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-sky-700">
                       {log.access_mode}
                     </span>
-                    {log.reason && <p className="mt-0.5 text-slate-500">{log.reason}</p>}
+                    {log.access_count > 1 && (
+                      <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-700">
+                        {log.access_count}× views
+                      </span>
+                    )}
+                    {log.reason && (
+                      <p className="mt-0.5 text-slate-500">
+                        {log.reason} ({log.resource_type})
+                      </p>
+                    )}
                   </div>
                   <span className="text-slate-400">
                     {new Date(log.accessed_at).toLocaleString()}

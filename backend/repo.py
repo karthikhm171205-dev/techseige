@@ -4,7 +4,7 @@ The API identifies a patient by their *user* id (``patients.user_id``), which is
 also the ``patient_user_id`` stored on every patient-scoped collection.
 """
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from bson import ObjectId
 from bson.errors import InvalidId
@@ -229,10 +229,11 @@ def serialize_report(doc):
     }
 
 
-def serialize_access_log(doc, accessor=None):
-    return {
+def serialize_access_log(doc, accessor=None, patient_name=None, access_count=None):
+    data = {
         "id": oid_str(doc["_id"]),
         "patient_id": oid_str(doc.get("patient_user_id")),
+        "patient_name": patient_name or doc.get("patient_name"),
         "accessor_id": oid_str(doc.get("accessor_user_id")),
         "accessor_name": accessor.get("full_name") if accessor else doc.get("accessor_name"),
         "accessor_email": accessor.get("email") if accessor else doc.get("accessor_email"),
@@ -243,6 +244,9 @@ def serialize_access_log(doc, accessor=None):
         "reason": doc.get("reason"),
         "accessed_at": _iso(doc.get("accessed_at")),
     }
+    if access_count is not None:
+        data["access_count"] = access_count
+    return data
 
 
 def can_access_patient(user, patient_user_id):
@@ -315,7 +319,11 @@ def resolve_patient_scope(user, requested):
 
 
 def record_access_log(user, patient_user_id, resource_type, resource_id=None, reason=None):
-    """Record an audit log entry when a doctor or caregiver accesses patient data."""
+    """Record an audit log entry when a doctor or caregiver accesses patient data.
+
+    Repeated identical views by the same accessor within 60 seconds update the
+    existing entry's timestamp rather than flooding the audit log.
+    """
     patient_id = object_id(patient_user_id)
     if user is None or patient_id is None:
         return None
@@ -327,17 +335,35 @@ def record_access_log(user, patient_user_id, resource_type, resource_id=None, re
     else:
         mode = "explicit_caregiver_link"
 
+    now = utcnow()
+    res_oid = object_id(resource_id) if resource_id is not None else None
+    dedupe_query: dict = {
+        "patient_user_id": patient_id,
+        "accessor_user_id": user["_id"],
+        "resource_type": resource_type,
+        "accessed_at": {"$gte": now - timedelta(seconds=60)},
+    }
+    if res_oid is not None:
+        dedupe_query["resource_id"] = res_oid
+    else:
+        dedupe_query["resource_id"] = {"$exists": False}
+
+    db = get_db()
+    existing = db.access_logs.find_one(dedupe_query)
+    if existing is not None:
+        db.access_logs.update_one({"_id": existing["_id"]}, {"$set": {"accessed_at": now}})
+        return existing["_id"]
+
     doc = {
         "patient_user_id": patient_id,
         "accessor_user_id": user["_id"],
         "accessor_role": role,
         "resource_type": resource_type,
         "access_mode": mode,
-        "accessed_at": utcnow(),
+        "accessed_at": now,
     }
-    res_oid = object_id(resource_id) if resource_id is not None else None
     if res_oid is not None:
         doc["resource_id"] = res_oid
     if reason:
         doc["reason"] = str(reason)[:500]
-    return get_db().access_logs.insert_one(doc).inserted_id
+    return db.access_logs.insert_one(doc).inserted_id

@@ -266,16 +266,55 @@ def list_access_logs():
             query = {}
 
     db = get_db()
-    docs = list(db.access_logs.find(query).sort("accessed_at", -1).limit(100))
+    docs = list(db.access_logs.find(query).sort("accessed_at", -1).limit(200))
     accessor_ids = list({doc["accessor_user_id"] for doc in docs if doc.get("accessor_user_id")})
-    accessors = {
-        u["_id"]: u for u in db.users.find({"_id": {"$in": accessor_ids}})
-    } if accessor_ids else {}
+    patient_ids = list({doc["patient_user_id"] for doc in docs if doc.get("patient_user_id")})
+    user_ids = list(set(accessor_ids + patient_ids))
+    users_by_id = (
+        {u["_id"]: u for u in db.users.find({"_id": {"$in": user_ids}})}
+        if user_ids
+        else {}
+    )
 
-    serialized = [
-        serialize_access_log(doc, accessors.get(doc.get("accessor_user_id")))
-        for doc in docs
-    ]
+    unique_mode = request.args.get("unique", "").lower() in ("1", "true", "yes")
+    if unique_mode:
+        grouped = {}
+        for doc in docs:
+            key = (doc.get("accessor_user_id"), doc.get("patient_user_id"))
+            if key not in grouped:
+                grouped[key] = {"latest": doc, "count": 1, "resources": [doc.get("resource_type")]}
+            else:
+                grouped[key]["count"] += 1
+                rtype = doc.get("resource_type")
+                if rtype and rtype not in grouped[key]["resources"]:
+                    grouped[key]["resources"].append(rtype)
+
+        serialized = []
+        for entry in grouped.values():
+            latest = entry["latest"]
+            puser = users_by_id.get(latest.get("patient_user_id"))
+            item = serialize_access_log(
+                latest,
+                users_by_id.get(latest.get("accessor_user_id")),
+                patient_name=puser.get("full_name") if puser else None,
+                access_count=entry["count"],
+            )
+            item["resource_type"] = ", ".join(r for r in entry["resources"] if r)
+            serialized.append(item)
+    else:
+        serialized = [
+            serialize_access_log(
+                doc,
+                users_by_id.get(doc.get("accessor_user_id")),
+                patient_name=(
+                    users_by_id[doc["patient_user_id"]].get("full_name")
+                    if doc.get("patient_user_id") in users_by_id
+                    else None
+                ),
+            )
+            for doc in docs
+        ]
+
     return jsonify(
         {
             "message": "Access logs retrieved",

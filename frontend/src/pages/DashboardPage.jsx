@@ -60,7 +60,7 @@ export default function DashboardPage() {
         if (user.role === 'doctor') {
           const [dirRes, logsRes] = await Promise.all([
             api.get('/patients/directory'),
-            api.get('/reports/access-logs'),
+            api.get('/reports/access-logs?unique=1'),
           ])
           if (!active) return
           const directory = dirRes.data.patients || []
@@ -123,7 +123,7 @@ export default function DashboardPage() {
           if (user.role === 'patient') {
             const [cgRes, logsRes] = await Promise.all([
               api.get('/caregivers'),
-              api.get('/reports/access-logs'),
+              api.get('/reports/access-logs?unique=1'),
             ])
             if (!active) return
             caregiverCount = cgRes.data.count || 0
@@ -561,7 +561,10 @@ export default function DashboardPage() {
                     {log.accessor_name || 'Doctor'}
                   </span>{' '}
                   <span className="text-slate-500">
-                    ({log.accessor_role}) accessed {log.resource_type}
+                    ({log.accessor_role})
+                    {log.patient_name ? ` • ${log.patient_name}` : ''}
+                    {' '}accessed {log.resource_type}
+                    {log.access_count > 1 ? ` (${log.access_count}×)` : ''}
                   </span>
                 </div>
                 <span className="text-slate-400">
