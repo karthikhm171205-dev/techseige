@@ -395,3 +395,22 @@ def test_unknown_resource_returns_not_found(client):
     response = client.get("/api/does-not-exist")
     assert response.status_code == 404
     assert response.get_json()["error"] == "not_found"
+
+
+def test_missing_mongo_uri_returns_service_unavailable(monkeypatch):
+    from app import create_app
+    from database.connection import reset_connection
+
+    monkeypatch.delenv("MONGO_URI", raising=False)
+    reset_connection()
+    try:
+        app = create_app({"TESTING": True})
+        test_client = app.test_client()
+        response = test_client.post(
+            "/api/auth/login",
+            json={"email": "user@example.test", "password": "password123"},
+        )
+        assert response.status_code == 503
+        assert response.get_json()["error"] == "database_unavailable"
+    finally:
+        reset_connection()

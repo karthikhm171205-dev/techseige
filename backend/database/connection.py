@@ -19,10 +19,14 @@ DEFAULT_SERVER_SELECTION_TIMEOUT_MS = 5000
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
 
+class DatabaseConfigurationError(RuntimeError):
+    """Raised when required database configuration is missing or invalid."""
+
+
 def _required_env(name: str) -> str:
     value = os.getenv(name)
     if not value:
-        raise RuntimeError(f"{name} environment variable is not set")
+        raise DatabaseConfigurationError(f"{name} environment variable is not set")
     return value
 
 

@@ -4,6 +4,7 @@ import os
 
 from flask import Flask, jsonify
 from flask_cors import CORS
+from pymongo.errors import PyMongoError
 
 from api.appointments import appointments_bp
 from api.assistant import assistant_bp
@@ -15,6 +16,7 @@ from api.notifications import notifications_bp
 from api.patients import patients_bp
 from api.reports import reports_bp
 from api.uploads import uploads_bp
+from database.connection import DatabaseConfigurationError
 from security import init_security
 
 
@@ -44,7 +46,16 @@ def create_app(test_config=None):
 
     @app.route("/api/health", methods=["GET"])
     def health():
-        return jsonify({"status": "ok", "message": "CareBridge API is running"}), 200
+        return (
+            jsonify(
+                {
+                    "status": "ok",
+                    "message": "CareBridge API is running",
+                    "database_configured": bool(os.getenv("MONGO_URI")),
+                }
+            ),
+            200,
+        )
 
     @app.errorhandler(400)
     def bad_request(_error):
@@ -75,6 +86,22 @@ def create_app(test_config=None):
     @app.errorhandler(409)
     def conflict(_error):
         return jsonify({"error": "conflict", "message": "Resource conflict"}), 409
+
+    @app.errorhandler(DatabaseConfigurationError)
+    @app.errorhandler(PyMongoError)
+    def database_unavailable(_error):
+        return (
+            jsonify(
+                {
+                    "error": "database_unavailable",
+                    "message": (
+                        "Database is not configured or unreachable. "
+                        "Set a valid MONGO_URI in your server environment variables."
+                    ),
+                }
+            ),
+            503,
+        )
 
     @app.errorhandler(500)
     def internal_error(_error):
