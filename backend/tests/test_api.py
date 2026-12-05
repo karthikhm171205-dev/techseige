@@ -430,11 +430,28 @@ def test_vercel_blob_fallback_persists_register_and_login_across_cold_starts(
 
     storage = {}
 
-    def fake_get_blob(pathname, *, access):
+    def fake_query_blobs(*, prefix=None, page_size=None, cursor=None):
+        matches = []
+        for path in sorted(storage):
+            if prefix is None or path.startswith(prefix):
+                matches.append(
+                    SimpleNamespace(
+                        pathname=path,
+                        url=f"https://blob.test/{path}",
+                        download_url=f"https://blob.test/{path}",
+                        size=len(storage[path]),
+                        uploaded_at=None,
+                        etag="etag",
+                    )
+                )
+        return iter(matches)
+
+    def fake_get_blob(url_or_pathname, *, access):
         assert access == "private"
-        if pathname not in storage:
+        key = url_or_pathname.removeprefix("https://blob.test/")
+        if key not in storage:
             raise BlobNotFoundError("not found")
-        return SimpleNamespace(body=storage[pathname])
+        return SimpleNamespace(body=storage[key])
 
     def fake_put_blob(
         pathname,
@@ -449,11 +466,18 @@ def test_vercel_blob_fallback_persists_register_and_login_across_cold_starts(
         storage[pathname] = bytes(body)
         return SimpleNamespace(url=f"https://blob.test/{pathname}")
 
+    def fake_delete_blob(urls_or_paths, *, if_match=None):
+        items = [urls_or_paths] if isinstance(urls_or_paths, str) else list(urls_or_paths)
+        for item in items:
+            storage.pop(item.removeprefix("https://blob.test/"), None)
+
     monkeypatch.delenv("MONGO_URI", raising=False)
     monkeypatch.delenv("MONGODB_URI", raising=False)
     monkeypatch.setenv("BLOB_READ_WRITE_TOKEN", "vercel_blob_rw_test_token")
+    monkeypatch.setattr(blob_store.blob_sync, "query_blobs", fake_query_blobs)
     monkeypatch.setattr(blob_store.blob_sync, "get_blob", fake_get_blob)
     monkeypatch.setattr(blob_store.blob_sync, "put_blob", fake_put_blob)
+    monkeypatch.setattr(blob_store.blob_sync, "delete_blob", fake_delete_blob)
 
     reset_connection()
     try:
@@ -469,7 +493,9 @@ def test_vercel_blob_fallback_persists_register_and_login_across_cold_starts(
             },
         )
         assert reg.status_code == 201, reg.get_json()
-        assert blob_store.DB_SNAPSHOT_PATH in storage
+        assert any(
+            k.startswith(blob_store.DB_SNAPSHOT_PREFIX) for k in storage
+        )
 
         # Simulate a fresh Vercel serverless cold start with empty RAM
         reset_connection()
