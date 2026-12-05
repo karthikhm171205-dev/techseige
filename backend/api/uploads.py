@@ -5,6 +5,7 @@ prescriptions, appointments, care plans, and patient records with strict
 server-side patient authorization on both upload and download.
 """
 
+import os
 from pathlib import Path
 from uuid import uuid4
 
@@ -46,11 +47,12 @@ CONTENT_TYPE_FALLBACK = {
 
 def _upload_root() -> Path:
     configured = current_app.config.get("UPLOAD_FOLDER")
-    root = (
-        Path(configured)
-        if configured
-        else Path(__file__).resolve().parents[1] / "uploads"
-    )
+    if configured:
+        root = Path(configured)
+    elif os.getenv("VERCEL"):
+        root = Path("/tmp/carebridge_uploads")
+    else:
+        root = Path(__file__).resolve().parents[1] / "uploads"
     root.mkdir(parents=True, exist_ok=True)
     return root
 
