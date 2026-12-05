@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Pill, Plus, Trash2 } from 'lucide-react'
+import { Pill, Plus, Trash2, Volume2 } from 'lucide-react'
 import api, { getErrorMessage } from '../api/client'
 import { useAuth } from '../context/AuthContext'
+import { useLanguage } from '../context/LanguageContext'
 import { AttachmentGallery, PhotoUploadZone } from '../components/PhotoUploadZone'
 import {
   EmptyState,
@@ -12,6 +13,7 @@ import {
 
 export default function MedicationsPage() {
   const { user, selectedPatientId } = useAuth()
+  const { speak, t } = useLanguage()
   const targetPatientId = user?.role === 'patient' ? user?.id : selectedPatientId
 
   const [medications, setMedications] = useState([])
@@ -31,15 +33,11 @@ export default function MedicationsPage() {
   })
 
   const loadMedications = useCallback(async () => {
-    if (!targetPatientId) {
-      setMedications([])
-      setLoading(false)
-      return
-    }
     setLoading(true)
     setError('')
     try {
-      const { data } = await api.get(`/medications?patient_id=${targetPatientId}`)
+      const query = targetPatientId ? `?patient_id=${targetPatientId}` : ''
+      const { data } = await api.get(`/medications${query}`)
       setMedications(data.medications || [])
     } catch (err) {
       setError(getErrorMessage(err, 'Failed to load medications'))
@@ -117,7 +115,7 @@ export default function MedicationsPage() {
 
   if (loading) return <LoadingState label="Loading medication schedules..." />
 
-  if (!targetPatientId) {
+  if (!targetPatientId && medications.length === 0) {
     return (
       <EmptyState
         icon={Pill}
@@ -130,11 +128,8 @@ export default function MedicationsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Medications &amp; Prescription Photos</h1>
-        <p className="text-sm text-slate-600">
-          Track clinician-provided medication schedules and upload photos of pill bottles or
-          prescription slips.
-        </p>
+        <h1 className="text-2xl font-bold text-slate-900">{t('medsTitle')}</h1>
+        <p className="text-sm text-slate-600">{t('medsSub')}</p>
       </div>
 
       <ErrorBanner message={error} onDismiss={() => setError('')} />
@@ -146,12 +141,12 @@ export default function MedicationsPage() {
       >
         <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
           <Plus className="h-4 w-4 text-teal-600" aria-hidden="true" />
-          Add Medication &amp; Bottle/Prescription Photo
+          {t('addMedHeading')}
         </h2>
         <div className="grid gap-3 sm:grid-cols-3">
           <div>
             <label htmlFor="med-name" className="mb-1 block text-xs font-semibold text-slate-700">
-              Medication name *
+              {t('medNameLabel')} *
             </label>
             <input
               id="med-name"
@@ -165,7 +160,7 @@ export default function MedicationsPage() {
           </div>
           <div>
             <label htmlFor="med-dosage" className="mb-1 block text-xs font-semibold text-slate-700">
-              Dosage text (as prescribed) *
+              {t('dosageLabel')} *
             </label>
             <input
               id="med-dosage"
@@ -179,7 +174,7 @@ export default function MedicationsPage() {
           </div>
           <div>
             <label htmlFor="med-times" className="mb-1 block text-xs font-semibold text-slate-700">
-              Schedule times (HH:MM) *
+              {t('scheduleTimesLabel')} *
             </label>
             <input
               id="med-times"
@@ -193,7 +188,7 @@ export default function MedicationsPage() {
           </div>
           <div>
             <label htmlFor="med-start" className="mb-1 block text-xs font-semibold text-slate-700">
-              Start date *
+              {t('startDateLabel')} *
             </label>
             <input
               id="med-start"
@@ -206,7 +201,7 @@ export default function MedicationsPage() {
           </div>
           <div>
             <label htmlFor="med-tz" className="mb-1 block text-xs font-semibold text-slate-700">
-              IANA Time Zone *
+              {t('timezoneLabel')} *
             </label>
             <input
               id="med-tz"
@@ -219,7 +214,7 @@ export default function MedicationsPage() {
           </div>
           <div>
             <label htmlFor="med-inst" className="mb-1 block text-xs font-semibold text-slate-700">
-              Instructions
+              {t('instructionsLabel')}
             </label>
             <input
               id="med-inst"
@@ -246,7 +241,7 @@ export default function MedicationsPage() {
             disabled={saving}
             className="rounded-xl bg-gradient-to-r from-teal-600 to-sky-600 px-5 py-2.5 text-xs font-semibold text-white shadow-xs hover:opacity-95 disabled:opacity-60"
           >
-            {saving ? 'Saving...' : 'Save Medication'}
+            {saving ? t('saving') : t('saveMedBtn')}
           </button>
         </div>
       </form>
@@ -297,22 +292,36 @@ export default function MedicationsPage() {
                   </div>
                 )}
               </div>
-              <div className="mt-4 flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
+              <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
                 <button
                   type="button"
-                  onClick={() => toggleStatus(med)}
-                  className="rounded-lg border border-slate-200 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                  onClick={() =>
+                    speak(
+                      `Medication ${med.name}, ${med.dosage_text}, scheduled at ${(med.schedule_times || []).join(' and ')}. ${med.instructions || ''}`
+                    )
+                  }
+                  className="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-800 hover:bg-sky-100"
                 >
-                  {med.status === 'active' ? 'Mark Stopped' : 'Reactivate'}
+                  <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  {t('listen')}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => handleDelete(med.id)}
-                  className="rounded-lg border border-rose-200 p-1.5 text-rose-600 hover:bg-rose-50"
-                  aria-label={`Delete ${med.name}`}
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => toggleStatus(med)}
+                    className="rounded-lg border border-slate-200 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                  >
+                    {med.status === 'active' ? t('markStopped') : t('reactivate')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(med.id)}
+                    className="rounded-lg border border-rose-200 p-1.5 text-rose-600 hover:bg-rose-50"
+                    aria-label={`Delete ${med.name}`}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
             </div>
           ))}

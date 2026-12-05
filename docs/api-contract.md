@@ -77,8 +77,17 @@ Optional query: `?patient_id=<id>`.
 
 ### GET `/api/patients/directory` (protected, doctor only)
 
-Returns all active patient accounts (enriched with profile summary if created)
-for direct clinical lookup without prior patient approval. `403` for non-doctors.
+Returns all active patient accounts (enriched with `health_card_id`, `village_town`,
+`district`, `phc_name`, `preferred_language`, and profile summary if created) for
+direct clinical lookup without prior patient approval. Supports `?q=<search>` across
+name, email, Health Card ID (`CB-...`), village, district, or PHC. `403` for non-doctors.
+
+### GET `/api/patients/<patient_id>/summary` (protected)
+
+Returns a consolidated 1-page continuity summary (`patient`, `medications`,
+`appointments`, `care_plans`, `reports`) for printable rural/PHC referrals and
+offline caching. Respects `caregiver_visible` for caregivers and grants direct
+access (with `access_logs` entry) to doctors.
 
 ### POST `/api/patients` (protected, patient only)
 

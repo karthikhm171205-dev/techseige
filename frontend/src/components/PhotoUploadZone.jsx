@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react'
 import api, { getErrorMessage } from '../api/client'
+import { useLanguage } from '../context/LanguageContext'
 
 function useProtectedBlobUrl(url, enabled = true) {
   const [blobUrl, setBlobUrl] = useState('')
@@ -190,9 +191,12 @@ export function PhotoUploadZone({
   category = 'other',
   attachments = [],
   onChange,
-  label = 'Upload Photo or Clinical Document',
-  helperText = 'PNG, JPG, WEBP, GIF, or PDF (max 5 MB)',
+  label,
+  helperText,
 }) {
+  const { t } = useLanguage()
+  const resolvedLabel = label || t('uploadDropDefault')
+  const resolvedHelper = helperText || t('uploadHelper')
   const inputRef = useRef(null)
   const [dragging, setDragging] = useState(false)
   const [uploading, setUploading] = useState(false)
@@ -259,7 +263,7 @@ export function PhotoUploadZone({
           capture="environment"
           onChange={(e) => uploadFiles(e.target.files)}
           className="hidden"
-          aria-label={label}
+          aria-label={resolvedLabel}
         />
         <div className="flex flex-col items-center gap-1.5">
           {uploading ? (
@@ -271,16 +275,16 @@ export function PhotoUploadZone({
             </div>
           )}
           <p className="text-xs font-semibold text-slate-800">
-            {uploading ? 'Uploading photo securely...' : label}
+            {uploading ? t('uploadingMsg') : resolvedLabel}
           </p>
-          <p className="text-[11px] text-slate-500">{helperText}</p>
+          <p className="text-[11px] text-slate-500">{resolvedHelper}</p>
           <button
             type="button"
             disabled={uploading}
             onClick={() => inputRef.current?.click()}
             className="mt-1 rounded-lg border border-teal-600 bg-white px-3 py-1.5 text-xs font-semibold text-teal-700 hover:bg-teal-50 disabled:opacity-60"
           >
-            Choose Photo / Take Picture
+            {t('uploadChooseBtn')}
           </button>
         </div>
       </div>

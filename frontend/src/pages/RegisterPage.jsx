@@ -3,31 +3,13 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Cross, ShieldCheck, Stethoscope, User } from 'lucide-react'
 import { getErrorMessage } from '../api/client'
 import { useAuth } from '../context/AuthContext'
+import { useLanguage } from '../context/LanguageContext'
+import LanguageSwitcher from '../components/LanguageSwitcher'
 import { ErrorBanner, SuccessBanner } from '../components/StatusFeedback'
-
-const ROLES = [
-  {
-    value: 'patient',
-    title: 'Patient',
-    desc: 'Manage your chart, upload report/medication photos, and approve or revoke caregivers.',
-    icon: User,
-  },
-  {
-    value: 'caregiver',
-    title: 'Caregiver',
-    desc: 'Assist approved patients and view shared caregiver-visible reports & schedules.',
-    icon: ShieldCheck,
-  },
-  {
-    value: 'doctor',
-    title: 'Doctor',
-    desc: 'Direct clinical access to patient charts, medical reports, and uploaded scans without prior approval.',
-    icon: Stethoscope,
-  },
-]
 
 export default function RegisterPage() {
   const { register, login } = useAuth()
+  const { t } = useLanguage()
   const navigate = useNavigate()
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -36,6 +18,27 @@ export default function RegisterPage() {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [submitting, setSubmitting] = useState(false)
+
+  const roles = [
+    {
+      value: 'patient',
+      title: t('rolePatient'),
+      desc: t('rolePatientDesc'),
+      icon: User,
+    },
+    {
+      value: 'caregiver',
+      title: t('roleCaregiver'),
+      desc: t('roleCaregiverDesc'),
+      icon: ShieldCheck,
+    },
+    {
+      value: 'doctor',
+      title: t('roleDoctor'),
+      desc: t('roleDoctorDesc'),
+      icon: Stethoscope,
+    },
+  ]
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -48,7 +51,7 @@ export default function RegisterPage() {
     try {
       setSubmitting(true)
       await register({ name: name.trim(), email: email.trim(), password, role })
-      setSuccess('Account created! Opening your CareBridge portal...')
+      setSuccess(t('creatingAccount'))
       await login(email.trim(), password)
       navigate('/dashboard')
     } catch (err) {
@@ -59,17 +62,18 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="clinical-grid-bg flex min-h-screen items-center justify-center px-4 py-10">
+    <div className="clinical-grid-bg flex min-h-screen flex-col items-center justify-center px-4 py-10">
+      <div className="mb-4 flex w-full max-w-lg justify-end">
+        <LanguageSwitcher />
+      </div>
       <div className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-8 shadow-xl">
         <div className="mb-6 flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-teal-600 to-sky-600 text-white">
             <Cross className="h-6 w-6" aria-hidden="true" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-slate-900">Create CareBridge Account</h1>
-            <p className="text-xs text-slate-500">
-              Select your role in the hospital &amp; home care network
-            </p>
+            <h1 className="text-xl font-bold text-slate-900">{t('registerTitle')}</h1>
+            <p className="text-xs text-slate-500">{t('registerSub')}</p>
           </div>
         </div>
 
@@ -81,7 +85,7 @@ export default function RegisterPage() {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label htmlFor="reg-name" className="mb-1 block text-xs font-semibold text-slate-700">
-              Full name
+              {t('fullNameLabel')}
             </label>
             <input
               id="reg-name"
@@ -96,7 +100,7 @@ export default function RegisterPage() {
 
           <div>
             <label htmlFor="reg-email" className="mb-1 block text-xs font-semibold text-slate-700">
-              Email address
+              {t('emailLabel')}
             </label>
             <input
               id="reg-email"
@@ -111,7 +115,7 @@ export default function RegisterPage() {
 
           <div>
             <label htmlFor="reg-password" className="mb-1 block text-xs font-semibold text-slate-700">
-              Password (minimum 8 characters)
+              {t('passwordMinLabel')}
             </label>
             <input
               id="reg-password"
@@ -126,9 +130,11 @@ export default function RegisterPage() {
           </div>
 
           <fieldset>
-            <legend className="mb-2 text-xs font-semibold text-slate-700">Account role</legend>
+            <legend className="mb-2 text-xs font-semibold text-slate-700">
+              {t('accountRoleLegend')}
+            </legend>
             <div className="grid gap-2.5">
-              {ROLES.map((item) => {
+              {roles.map((item) => {
                 const Icon = item.icon
                 const active = role === item.value
                 return (
@@ -169,14 +175,14 @@ export default function RegisterPage() {
             disabled={submitting}
             className="w-full rounded-xl bg-gradient-to-r from-teal-600 to-sky-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:opacity-95 disabled:opacity-60"
           >
-            {submitting ? 'Creating account...' : 'Create account'}
+            {submitting ? t('creatingAccount') : t('createAccountBtn')}
           </button>
         </form>
 
         <p className="mt-6 text-center text-xs text-slate-600">
-          Already have an account?{' '}
+          {t('alreadyAccount')}{' '}
           <Link to="/login" className="font-semibold text-teal-700 hover:underline">
-            Sign in
+            {t('signInBtn')}
           </Link>
         </p>
       </div>

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Calendar, Plus, XCircle } from 'lucide-react'
 import api, { getErrorMessage } from '../api/client'
 import { useAuth } from '../context/AuthContext'
+import { useLanguage } from '../context/LanguageContext'
 import { AttachmentGallery, PhotoUploadZone } from '../components/PhotoUploadZone'
 import {
   EmptyState,
@@ -12,6 +13,7 @@ import {
 
 export default function AppointmentsPage() {
   const { user, selectedPatientId } = useAuth()
+  const { t } = useLanguage()
   const targetPatientId = user?.role === 'patient' ? user?.id : selectedPatientId
 
   const [appointments, setAppointments] = useState([])
@@ -31,15 +33,11 @@ export default function AppointmentsPage() {
   })
 
   const loadAppointments = useCallback(async () => {
-    if (!targetPatientId) {
-      setAppointments([])
-      setLoading(false)
-      return
-    }
     setLoading(true)
     setError('')
     try {
-      const { data } = await api.get(`/appointments?patient_id=${targetPatientId}`)
+      const query = targetPatientId ? `?patient_id=${targetPatientId}` : ''
+      const { data } = await api.get(`/appointments${query}`)
       setAppointments(data.appointments || [])
     } catch (err) {
       setError(getErrorMessage(err, 'Failed to load appointments'))
@@ -114,7 +112,7 @@ export default function AppointmentsPage() {
 
   if (loading) return <LoadingState label="Loading hospital appointments..." />
 
-  if (!targetPatientId) {
+  if (!targetPatientId && appointments.length === 0) {
     return (
       <EmptyState
         icon={Calendar}
@@ -127,10 +125,8 @@ export default function AppointmentsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Hospital Appointments</h1>
-        <p className="text-sm text-slate-600">
-          Schedule clinic visits and attach referral slips or appointment card photos.
-        </p>
+        <h1 className="text-2xl font-bold text-slate-900">{t('apptsTitle')}</h1>
+        <p className="text-sm text-slate-600">{t('apptsSub')}</p>
       </div>
 
       <ErrorBanner message={error} onDismiss={() => setError('')} />
@@ -142,12 +138,12 @@ export default function AppointmentsPage() {
       >
         <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
           <Plus className="h-4 w-4 text-teal-600" aria-hidden="true" />
-          Schedule Appointment
+          {t('scheduleApptHeading')}
         </h2>
         <div className="grid gap-3 sm:grid-cols-3">
           <div>
             <label htmlFor="appt-title" className="mb-1 block text-xs font-semibold text-slate-700">
-              Appointment title *
+              {t('apptTitleLabel')} *
             </label>
             <input
               id="appt-title"
@@ -161,7 +157,7 @@ export default function AppointmentsPage() {
           </div>
           <div>
             <label htmlFor="appt-when" className="mb-1 block text-xs font-semibold text-slate-700">
-              Date &amp; time *
+              {t('dateTimeLabel')} *
             </label>
             <input
               id="appt-when"
@@ -174,7 +170,7 @@ export default function AppointmentsPage() {
           </div>
           <div>
             <label htmlFor="appt-duration" className="mb-1 block text-xs font-semibold text-slate-700">
-              Duration (minutes)
+              {t('durationLabel')}
             </label>
             <input
               id="appt-duration"
@@ -188,7 +184,7 @@ export default function AppointmentsPage() {
           </div>
           <div>
             <label htmlFor="appt-clinician" className="mb-1 block text-xs font-semibold text-slate-700">
-              Clinician name
+              {t('clinicianLabel')}
             </label>
             <input
               id="appt-clinician"
@@ -201,7 +197,7 @@ export default function AppointmentsPage() {
           </div>
           <div>
             <label htmlFor="appt-loc" className="mb-1 block text-xs font-semibold text-slate-700">
-              Hospital / Ward location
+              {t('locationLabel')}
             </label>
             <input
               id="appt-loc"
@@ -214,7 +210,7 @@ export default function AppointmentsPage() {
           </div>
           <div>
             <label htmlFor="appt-notes" className="mb-1 block text-xs font-semibold text-slate-700">
-              Notes
+              {t('notesLabel')}
             </label>
             <input
               id="appt-notes"
@@ -241,7 +237,7 @@ export default function AppointmentsPage() {
             disabled={saving}
             className="rounded-xl bg-gradient-to-r from-teal-600 to-sky-600 px-5 py-2.5 text-xs font-semibold text-white shadow-xs hover:opacity-95 disabled:opacity-60"
           >
-            {saving ? 'Scheduling...' : 'Create Appointment'}
+            {saving ? t('saving') : t('createApptBtn')}
           </button>
         </div>
       </form>
@@ -292,7 +288,7 @@ export default function AppointmentsPage() {
                       onClick={() => handleComplete(appt.id)}
                       className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
                     >
-                      Complete
+                      {t('complete')}
                     </button>
                     <button
                       type="button"
@@ -300,7 +296,7 @@ export default function AppointmentsPage() {
                       className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
                     >
                       <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                      Cancel
+                      {t('cancel')}
                     </button>
                   </div>
                 )}

@@ -7,38 +7,44 @@ import {
   Send,
   ShieldAlert,
   Sparkles,
+  Volume2,
   X,
 } from 'lucide-react'
 import api, { getErrorMessage } from '../api/client'
 import { useAuth } from '../context/AuthContext'
+import { useLanguage } from '../context/LanguageContext'
 
 const DEFAULT_SUGGESTIONS = [
   'Show my active medications',
-  'Check overdue reminders',
+  'Show my rural health card and offline support',
   'How do I upload a report photo?',
   'How does doctor access work?',
 ]
 
 export default function CareChatbot() {
   const { user, selectedPatientId } = useAuth()
+  const { lang, speak, t } = useLanguage()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const [input, setInput] = useState('')
   const [sending, setSending] = useState(false)
-  const [messages, setMessages] = useState([
+  const [messages, setMessages] = useState([])
+
+  if (!user) return null
+
+  const allMessages = [
     {
       id: 'welcome',
       sender: 'bot',
-      text: 'Hello! I am the CareBridge Hospital Assistant. Ask me about medication schedules, upcoming appointments, report photo uploads, or caregiver & doctor access rules.',
+      text: t('botWelcome'),
       actions: [
-        { label: 'Upload Report Photo', path: '/reports' },
-        { label: 'Check Medications', path: '/medications' },
+        { label: t('uploadReportBtn'), path: '/reports' },
+        { label: t('navMeds'), path: '/medications' },
       ],
       suggestions: DEFAULT_SUGGESTIONS,
     },
-  ])
-
-  if (!user) return null
+    ...messages,
+  ]
 
   const sendMessage = async (textToSend) => {
     const trimmed = (textToSend ?? input).trim()
@@ -54,7 +60,7 @@ export default function CareChatbot() {
     setSending(true)
 
     try {
-      const payload = { message: trimmed }
+      const payload = { message: trimmed, language: lang }
       if (user.role !== 'patient' && selectedPatientId) {
         payload.patient_id = selectedPatientId
       }
@@ -88,7 +94,7 @@ export default function CareChatbot() {
     <div className="fixed bottom-5 right-5 z-40 flex flex-col items-end gap-3">
       {open && (
         <section
-          aria-label="CareBridge Hospital Assistant"
+          aria-label={t('botTitle')}
           className="flex h-[500px] w-[360px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-teal-200 bg-white shadow-2xl"
         >
           <div className="flex items-center justify-between bg-gradient-to-r from-teal-700 to-sky-700 px-4 py-3 text-white">
@@ -97,8 +103,8 @@ export default function CareChatbot() {
                 <Bot className="h-4 w-4" aria-hidden="true" />
               </div>
               <div>
-                <h2 className="text-sm font-bold leading-tight">CareBridge Assistant</h2>
-                <p className="text-[11px] text-teal-100">Hospital Care Navigator</p>
+                <h2 className="text-sm font-bold leading-tight">{t('botTitle')}</h2>
+                <p className="text-[11px] text-teal-100">{t('botSub')}</p>
               </div>
             </div>
             <button
@@ -113,11 +119,11 @@ export default function CareChatbot() {
 
           <div className="flex items-center gap-1.5 border-b border-amber-100 bg-amber-50 px-3 py-1.5 text-[11px] text-amber-900">
             <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-amber-700" aria-hidden="true" />
-            <span>Care coordination helper only — no medical diagnosis or dosage advice.</span>
+            <span>{t('botSafetyStrip')}</span>
           </div>
 
           <div className="flex-1 space-y-3 overflow-y-auto bg-slate-50 p-3.5">
-            {messages.map((msg) => (
+            {allMessages.map((msg) => (
               <div
                 key={msg.id}
                 className={`flex flex-col ${
@@ -132,6 +138,17 @@ export default function CareChatbot() {
                   }`}
                 >
                   <p>{msg.text}</p>
+
+                  {msg.sender === 'bot' && (
+                    <button
+                      type="button"
+                      onClick={() => speak(msg.text)}
+                      className="mt-2 inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-100"
+                    >
+                      <Volume2 className="h-3 w-3" aria-hidden="true" />
+                      {t('listen')}
+                    </button>
+                  )}
 
                   {msg.actions && msg.actions.length > 0 && (
                     <div className="mt-2.5 flex flex-wrap gap-1.5">
@@ -172,7 +189,7 @@ export default function CareChatbot() {
             ))}
             {sending && (
               <div className="text-xs italic text-slate-500">
-                CareBridge Assistant is checking your records...
+                CareBridge Assistant...
               </div>
             )}
           </div>
@@ -188,7 +205,7 @@ export default function CareChatbot() {
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask about meds, uploads, reminders..."
+              placeholder={t('botInputPlaceholder')}
               aria-label="Ask CareBridge Assistant"
               className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs focus:border-teal-500 focus:outline-none"
             />
@@ -212,9 +229,8 @@ export default function CareChatbot() {
         aria-label="Toggle CareBridge Hospital Assistant"
       >
         <MessageSquareHeart className="h-4 w-4" aria-hidden="true" />
-        <span>{open ? 'Hide Assistant' : 'Hospital Assistant'}</span>
+        <span>{open ? t('botHideButton') : t('botButton')}</span>
       </button>
     </div>
   )
 }
-

@@ -9,13 +9,17 @@ import {
   Eye,
   FileHeart,
   Pill,
+  Printer,
   Search,
   ShieldAlert,
   Stethoscope,
   UserCheck,
+  WifiOff,
 } from 'lucide-react'
 import api, { getErrorMessage } from '../api/client'
 import { useAuth } from '../context/AuthContext'
+import { useLanguage } from '../context/LanguageContext'
+import { loadOfflineSummary, saveOfflineSummary } from '../utils/offlineCache'
 import {
   EmptyState,
   ErrorBanner,
@@ -25,8 +29,10 @@ import {
 
 export default function DashboardPage() {
   const { user, selectedPatientId, selectPatient } = useAuth()
+  const { t } = useLanguage()
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [offlineCacheTime, setOfflineCacheTime] = useState('')
   const [stats, setStats] = useState({
     patients: [],
     directory: [],
@@ -37,6 +43,7 @@ export default function DashboardPage() {
     caregivers: 0,
     reminders: [],
     accessLogs: [],
+    summary: null,
   })
   const [search, setSearch] = useState('')
 
@@ -46,6 +53,9 @@ export default function DashboardPage() {
       if (!user) return
       setLoading(true)
       setError('')
+      setOfflineCacheTime('')
+      const activePid = user.role === 'patient' ? user.id : selectedPatientId
+
       try {
         if (user.role === 'doctor') {
           const [dirRes, logsRes] = await Promise.all([
@@ -57,33 +67,24 @@ export default function DashboardPage() {
           const targetId = selectedPatientId || (directory[0]?.patient_id ?? '')
           if (!selectedPatientId && targetId) selectPatient(targetId)
 
-          let reportCount = 0
-          let medCount = 0
-          let apptCount = 0
-          let planCount = 0
+          let summaryData = null
           if (targetId) {
-            const [rep, med, appt, plan] = await Promise.all([
-              api.get(`/reports?patient_id=${targetId}`),
-              api.get(`/medications?patient_id=${targetId}`),
-              api.get(`/appointments?patient_id=${targetId}`),
-              api.get(`/care-plans?patient_id=${targetId}`),
-            ])
+            const sumRes = await api.get(`/patients/${targetId}/summary`)
             if (!active) return
-            reportCount = rep.data.count || 0
-            medCount = med.data.count || 0
-            apptCount = appt.data.count || 0
-            planCount = plan.data.count || 0
+            summaryData = sumRes.data
+            saveOfflineSummary(targetId, summaryData)
           }
           setStats({
             patients: directory,
             directory,
-            medications: medCount,
-            appointments: apptCount,
-            carePlans: planCount,
-            reports: reportCount,
+            medications: summaryData?.medications?.length || 0,
+            appointments: summaryData?.appointments?.length || 0,
+            carePlans: summaryData?.care_plans?.length || 0,
+            reports: summaryData?.reports?.length || 0,
             caregivers: 0,
             reminders: [],
             accessLogs: logsRes.data.access_logs || [],
+            summary: summaryData,
           })
         } else {
           const patientQuery =
@@ -103,6 +104,20 @@ export default function DashboardPage() {
               ),
             ])
           if (!active) return
+
+          let summaryData = null
+          if (activePid) {
+            try {
+              const sumRes = await api.get(`/patients/${activePid}/summary`)
+              if (active) {
+                summaryData = sumRes.data
+                saveOfflineSummary(activePid, summaryData)
+              }
+            } catch {
+              // Patient may not have created profile yet
+            }
+          }
+
           let caregiverCount = 0
           let accessLogs = []
           if (user.role === 'patient') {
@@ -124,10 +139,25 @@ export default function DashboardPage() {
             caregivers: caregiverCount,
             reminders: evalRes.data.reminders || [],
             accessLogs,
+            summary: summaryData,
           })
         }
       } catch (err) {
-        if (active) setError(getErrorMessage(err, 'Failed to load clinical dashboard'))
+        const cached = activePid ? loadOfflineSummary(activePid) : null
+        if (active && cached?.data) {
+          setOfflineCacheTime(cached.cachedAt)
+          setStats((prev) => ({
+            ...prev,
+            patients: cached.data.patient ? [cached.data.patient] : [],
+            medications: cached.data.medications?.length || 0,
+            appointments: cached.data.appointments?.length || 0,
+            carePlans: cached.data.care_plans?.length || 0,
+            reports: cached.data.reports?.length || 0,
+            summary: cached.data,
+          }))
+        } else if (active) {
+          setError(getErrorMessage(err, 'Failed to load clinical dashboard'))
+        }
       } finally {
         if (active) setLoading(false)
       }
@@ -138,41 +168,45 @@ export default function DashboardPage() {
     }
   }, [user, selectedPatientId, selectPatient])
 
-  if (loading) return <LoadingState label="Loading hospital clinical workspace..." />
+  if (loading) return <LoadingState label="Loading rural & hospital clinical hub..." />
 
   const filteredDirectory = stats.directory.filter((p) => {
     const q = search.trim().toLowerCase()
     if (!q) return true
     return (
       (p.full_name || '').toLowerCase().includes(q) ||
-      (p.email || '').toLowerCase().includes(q)
+      (p.email || '').toLowerCase().includes(q) ||
+      (p.health_card_id || '').toLowerCase().includes(q) ||
+      (p.village_town || '').toLowerCase().includes(q) ||
+      (p.district || '').toLowerCase().includes(q) ||
+      (p.phc_name || '').toLowerCase().includes(q)
     )
   })
 
   const cards = [
     {
-      label: 'Reports & Scans',
+      label: t('cardReports'),
       value: stats.reports,
       to: '/reports',
       icon: FileHeart,
       color: 'text-sky-700 bg-sky-50 border-sky-200',
     },
     {
-      label: 'Medications',
+      label: t('cardMeds'),
       value: stats.medications,
       to: '/medications',
       icon: Pill,
       color: 'text-teal-700 bg-teal-50 border-teal-200',
     },
     {
-      label: 'Appointments',
+      label: t('cardAppts'),
       value: stats.appointments,
       to: '/appointments',
       icon: Calendar,
       color: 'text-indigo-700 bg-indigo-50 border-indigo-200',
     },
     {
-      label: 'Care Plans',
+      label: t('cardPlans'),
       value: stats.carePlans,
       to: '/care-plans',
       icon: ClipboardList,
@@ -182,28 +216,28 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-2xl border border-teal-100 bg-gradient-to-r from-teal-700 via-teal-600 to-sky-700 p-6 text-white shadow-sm">
+      <div className="rounded-2xl border border-teal-100 bg-gradient-to-r from-teal-700 via-teal-600 to-sky-700 p-6 text-white shadow-sm print:hidden">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold uppercase tracking-wider">
               <Activity className="h-3.5 w-3.5" aria-hidden="true" />
               <span>
                 {user?.role === 'doctor'
-                  ? 'Attending Physician Station'
+                  ? t('stationDoctor')
                   : user?.role === 'caregiver'
-                  ? 'Caregiver Coordination Desk'
-                  : 'Patient Care Station'}
+                  ? t('stationCaregiver')
+                  : t('stationPatient')}
               </span>
             </div>
             <h1 className="mt-2 text-2xl font-extrabold">
-              Welcome, {user?.full_name || user?.name}
+              {t('welcomePrefix')} {user?.full_name || user?.name}
             </h1>
             <p className="mt-1 max-w-2xl text-xs text-teal-50/90">
               {user?.role === 'doctor'
-                ? 'Direct clinical access enabled—inspect any patient chart, lab report photos, and medication records immediately without waiting for patient approval.'
+                ? t('dashDescDoctor')
                 : user?.role === 'caregiver'
-                ? 'Coordinate schedules and view shared report photos for patients who explicitly authorized your access.'
-                : 'Upload photos of lab reports and medicine bottles, track hospital visits, and manage caregiver permissions.'}
+                ? t('dashDescCaregiver')
+                : t('dashDescPatient')}
             </p>
           </div>
 
@@ -213,36 +247,49 @@ export default function DashboardPage() {
               className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-bold text-teal-800 shadow-xs hover:bg-teal-50"
             >
               <Camera className="h-3.5 w-3.5" aria-hidden="true" />
-              Upload Report Photo
+              {t('uploadReportBtn')}
             </Link>
-            <Link
-              to="/medications"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/30 bg-white/10 px-3.5 py-2 text-xs font-bold text-white hover:bg-white/20"
-            >
-              <Pill className="h-3.5 w-3.5" aria-hidden="true" />
-              Medication Photos
-            </Link>
+            {stats.summary && (
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/30 bg-white/10 px-3.5 py-2 text-xs font-bold text-white hover:bg-white/20"
+              >
+                <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+                {t('printReferral')}
+              </button>
+            )}
             {user?.role === 'patient' && (
               <Link
                 to="/caregivers"
                 className="inline-flex items-center gap-1.5 rounded-xl border border-white/30 bg-white/10 px-3.5 py-2 text-xs font-bold text-white hover:bg-white/20"
               >
                 <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                Caregivers ({stats.caregivers})
+                {t('navCaregivers')} ({stats.caregivers})
               </Link>
             )}
           </div>
         </div>
       </div>
 
+      {offlineCacheTime && (
+        <div className="flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+          <WifiOff className="h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+          <span>
+            <strong>{t('offlineBannerPrefix')}</strong> {t('offlineBannerDesc')}{' '}
+            {new Date(offlineCacheTime).toLocaleString()}.
+          </span>
+        </div>
+      )}
+
       <ErrorBanner message={error} onDismiss={() => setError('')} />
 
       {user?.role === 'doctor' && (
-        <InfoBanner title="Direct Doctor Override Active" tone="teal">
-          As a registered doctor, you can open any patient&apos;s chart, uploaded scan photos, and
-          restricted reports immediately without prior patient permission. Direct views are logged
-          in the Clinical Audit Log.
-        </InfoBanner>
+        <div className="print:hidden">
+          <InfoBanner title={t('doctorOverrideTitle')} tone="teal">
+            {t('doctorOverrideDesc')}
+          </InfoBanner>
+        </div>
       )}
 
       {user?.role === 'caregiver' && stats.patients.length === 0 && (
@@ -254,16 +301,16 @@ export default function DashboardPage() {
       )}
 
       {user?.role === 'patient' && stats.patients.length === 0 && (
-        <InfoBanner title="Set up your Patient Chart" tone="amber">
+        <InfoBanner title="Create Your Free Rural Health Card" tone="amber">
           You haven&apos;t created your patient chart yet.{' '}
           <Link to="/profile" className="font-semibold underline">
-            Complete your chart now
+            Set up your chart &amp; village/PHC details
           </Link>{' '}
-          with blood group, allergies, and medical ID photos.
+          to generate your portable <strong>CB-XXXXXX</strong> Health Card ID.
         </InfoBanner>
       )}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 print:hidden">
         {cards.map((card) => {
           const Icon = card.icon
           return (
@@ -282,23 +329,86 @@ export default function DashboardPage() {
               </div>
               <p className="mt-3 text-3xl font-extrabold text-slate-900">{card.value}</p>
               <p className="mt-1 text-xs font-semibold text-teal-700 group-hover:underline">
-                Open {card.label.toLowerCase()} →
+                {t('openSection')} {card.label} →
               </p>
             </Link>
           )
         })}
       </div>
 
-      {user?.role === 'doctor' && (
+      {stats.summary && (
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div>
+              <h2 className="text-base font-bold text-slate-900">
+                {t('referralSummaryTitle')}
+              </h2>
+              <p className="text-xs text-slate-500">
+                Patient: {stats.summary.patient?.full_name} • Health Card:{' '}
+                <strong>{stats.summary.patient?.health_card_id}</strong>
+                {stats.summary.patient?.village_town
+                  ? ` • ${stats.summary.patient.village_town}`
+                  : ''}
+                {stats.summary.patient?.phc_name ? ` • ${stats.summary.patient.phc_name}` : ''}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 print:hidden"
+            >
+              <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+              {t('printSheet')}
+            </button>
+          </div>
+          <div className="grid gap-4 text-xs sm:grid-cols-3">
+            <div>
+              <p className="font-bold text-slate-700">Active Medications ({stats.summary.medications?.length || 0})</p>
+              <ul className="mt-1 space-y-1 text-slate-600">
+                {(stats.summary.medications || []).slice(0, 4).map((m) => (
+                  <li key={m.id}>
+                    • {m.name} ({m.dosage_text}) — {(m.schedule_times || []).join(', ')}
+                  </li>
+                ))}
+                {(stats.summary.medications || []).length === 0 && <li>None recorded</li>}
+              </ul>
+            </div>
+            <div>
+              <p className="font-bold text-slate-700">Scheduled Visits ({stats.summary.appointments?.length || 0})</p>
+              <ul className="mt-1 space-y-1 text-slate-600">
+                {(stats.summary.appointments || []).slice(0, 4).map((a) => (
+                  <li key={a.id}>
+                    • {a.title} ({new Date(a.scheduled_at).toLocaleDateString()})
+                  </li>
+                ))}
+                {(stats.summary.appointments || []).length === 0 && <li>None scheduled</li>}
+              </ul>
+            </div>
+            <div>
+              <p className="font-bold text-slate-700">Recent Reports ({stats.summary.reports?.length || 0})</p>
+              <ul className="mt-1 space-y-1 text-slate-600">
+                {(stats.summary.reports || []).slice(0, 4).map((r) => (
+                  <li key={r.id}>
+                    • {r.title} ({r.report_type})
+                  </li>
+                ))}
+                {(stats.summary.reports || []).length === 0 && <li>None uploaded</li>}
+              </ul>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {user?.role === 'doctor' && (
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs print:hidden">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <Stethoscope className="h-5 w-5 text-sky-600" aria-hidden="true" />
               <h2 className="text-base font-bold text-slate-900">
-                Hospital Patient Directory ({filteredDirectory.length})
+                {t('directoryTitle')} ({filteredDirectory.length})
               </h2>
             </div>
-            <div className="relative w-full sm:w-64">
+            <div className="relative w-full sm:w-80">
               <Search
                 className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400"
                 aria-hidden="true"
@@ -307,7 +417,7 @@ export default function DashboardPage() {
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search patient charts..."
+                placeholder={t('directoryPlaceholder')}
                 aria-label="Search patient charts"
                 className="w-full rounded-xl border border-slate-300 py-1.5 pl-9 pr-3 text-xs focus:border-teal-500 focus:outline-none"
               />
@@ -334,8 +444,22 @@ export default function DashboardPage() {
                     }`}
                   >
                     <div>
-                      <p className="text-sm font-bold text-slate-900">{patient.full_name}</p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-sm font-bold text-slate-900">{patient.full_name}</p>
+                        {patient.health_card_id && (
+                          <span className="rounded-md bg-teal-50 px-2 py-0.5 font-mono text-[11px] font-bold text-teal-800">
+                            {patient.health_card_id}
+                          </span>
+                        )}
+                      </div>
                       <p className="text-xs text-slate-500">{patient.email}</p>
+                      {(patient.village_town || patient.phc_name) && (
+                        <p className="mt-0.5 text-[11px] text-slate-600">
+                          {[patient.village_town, patient.district, patient.phc_name]
+                            .filter(Boolean)
+                            .join(' • ')}
+                        </p>
+                      )}
                       <div className="mt-1.5 flex flex-wrap gap-1.5">
                         <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[11px] font-semibold text-sky-800">
                           Direct Clinical Access
@@ -343,11 +467,6 @@ export default function DashboardPage() {
                         {patient.blood_group && patient.blood_group !== 'unknown' && (
                           <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700">
                             {patient.blood_group}
-                          </span>
-                        )}
-                        {patient.allergies && patient.allergies.length > 0 && (
-                          <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
-                            Allergy: {patient.allergies[0]}
                           </span>
                         )}
                       </div>
@@ -382,16 +501,16 @@ export default function DashboardPage() {
       )}
 
       {user?.role !== 'doctor' && (
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs print:hidden">
           <div className="mb-3 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Bell className="h-5 w-5 text-teal-600" aria-hidden="true" />
               <h2 className="text-base font-bold text-slate-900">
-                Ward Alerts &amp; Dose Timeline ({stats.reminders.length})
+                {t('wardAlertsTitle')} ({stats.reminders.length})
               </h2>
             </div>
             <Link to="/notifications" className="text-xs font-semibold text-teal-700 hover:underline">
-              Open alert center
+              {t('openAlertCenter')}
             </Link>
           </div>
           {stats.reminders.length === 0 ? (
@@ -425,13 +544,13 @@ export default function DashboardPage() {
       )}
 
       {(user?.role === 'patient' || user?.role === 'doctor') && stats.accessLogs.length > 0 && (
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs print:hidden">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-base font-bold text-slate-900">
-              Clinical Direct-Access Audit Log
+              {t('auditLogTitle')}
             </h2>
             <Link to="/reports" className="text-xs font-semibold text-teal-700 hover:underline">
-              Inspect in Reports
+              {t('inspectReports')}
             </Link>
           </div>
           <ul className="divide-y divide-slate-100 text-xs">

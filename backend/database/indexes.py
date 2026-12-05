@@ -28,6 +28,11 @@ COLLECTION_INDEXES = {
     ),
     PATIENTS: (
         ([("user_id", ASCENDING)], {"name": "uniq_patients_user_id", "unique": True}),
+        (
+            [("health_card_id", ASCENDING)],
+            {"name": "uniq_patients_health_card_id", "unique": True, "sparse": True},
+        ),
+        ([("district", ASCENDING)], {"name": "idx_patients_district"}),
     ),
     CAREGIVER_LINKS: (
         (

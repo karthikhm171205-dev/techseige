@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { ShieldCheck, ShieldOff, Stethoscope, UserCheck, UserPlus } from 'lucide-react'
 import api, { getErrorMessage } from '../api/client'
 import { useAuth } from '../context/AuthContext'
+import { useLanguage } from '../context/LanguageContext'
 import {
   EmptyState,
   ErrorBanner,
@@ -12,6 +13,7 @@ import {
 
 export default function CaregiversPage() {
   const { user } = useAuth()
+  const { t } = useLanguage()
   const [caregivers, setCaregivers] = useState([])
   const [identifier, setIdentifier] = useState('')
   const [loading, setLoading] = useState(true)
@@ -93,10 +95,8 @@ export default function CaregiversPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Caregiver Access Management</h1>
-        <p className="text-sm text-slate-600">
-          Approve caregivers to coordinate your daily care, or revoke their access immediately.
-        </p>
+        <h1 className="text-2xl font-bold text-slate-900">{t('caregiversTitle')}</h1>
+        <p className="text-sm text-slate-600">{t('caregiversSub')}</p>
       </div>
 
       <InfoBanner title="How Caregiver vs. Doctor Access Works" tone="sky">
@@ -117,14 +117,14 @@ export default function CaregiversPage() {
       >
         <h2 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-900">
           <UserPlus className="h-4 w-4 text-teal-600" aria-hidden="true" />
-          Approve a Caregiver
+          {t('approveCaregiverHeading')}
         </h2>
         <div className="flex flex-col gap-3 sm:flex-row">
           <input
             type="text"
             value={identifier}
             onChange={(e) => setIdentifier(e.target.value)}
-            placeholder="Caregiver email (e.g. caregiver@example.test) or user ID"
+            placeholder={t('caregiverPlaceholder')}
             aria-label="Caregiver email or user ID"
             className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
           />
@@ -133,7 +133,7 @@ export default function CaregiversPage() {
             disabled={submitting}
             className="rounded-xl bg-teal-600 px-5 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-60"
           >
-            {submitting ? 'Authorizing...' : 'Grant Access'}
+            {submitting ? t('saving') : t('grantAccessBtn')}
           </button>
         </div>
       </form>
@@ -166,7 +166,7 @@ export default function CaregiversPage() {
                 className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100"
               >
                 <ShieldOff className="h-3.5 w-3.5" aria-hidden="true" />
-                Revoke Access
+                {t('revokeAccessBtn')}
               </button>
             </div>
           ))}

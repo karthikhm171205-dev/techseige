@@ -39,6 +39,7 @@ REPORT_TYPE_VALUES = (
 ACCESS_MODE_VALUES = ("self", "explicit_caregiver_link", "direct_doctor_override")
 GENDER_VALUES = ("female", "male", "other", "prefer_not_to_say")
 BLOOD_GROUP_VALUES = ("A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-", "unknown")
+LANGUAGE_VALUES = ("en", "hi", "kn", "ta", "te", "ml", "mr", "bn", "gu")
 
 OBJECT_ID = {"bsonType": "objectId"}
 UTC_DATE = {"bsonType": "date"}
@@ -134,6 +135,11 @@ PATIENTS_SCHEMA = _schema(
         "date_of_birth": DATE_ONLY_STRING,
         "gender": {"enum": list(GENDER_VALUES)},
         "phone": {"bsonType": "string", "maxLength": 32},
+        "health_card_id": {"bsonType": "string", "minLength": 4, "maxLength": 32},
+        "village_town": {"bsonType": "string", "maxLength": 120},
+        "district": {"bsonType": "string", "maxLength": 120},
+        "phc_name": {"bsonType": "string", "maxLength": 200},
+        "preferred_language": {"enum": list(LANGUAGE_VALUES)},
         "address": {
             "bsonType": "object",
             "additionalProperties": False,

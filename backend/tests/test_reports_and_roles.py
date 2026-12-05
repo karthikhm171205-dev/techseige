@@ -203,3 +203,43 @@ def test_evaluate_reminders_endpoint(client):
     assert body["count"] >= 1
     assert any(item["type"] == "overdue" for item in body["reminders"])
 
+
+def test_caregiver_lists_approved_patient_and_reports_even_without_patient_profile(client):
+    patient_id = register(client, "no-prof-pat@example.test", "patient", "No Profile Patient")
+    patient_token = login(client, "no-prof-pat@example.test")
+    register(client, "no-prof-cg@example.test", "caregiver", "Caregiver Two")
+    caregiver_token = login(client, "no-prof-cg@example.test")
+
+    assert (
+        client.post(
+            "/api/caregivers",
+            json={"caregiver_email": "no-prof-cg@example.test"},
+            headers=auth(patient_token),
+        ).status_code
+        == 201
+    )
+
+    rep = client.post(
+        "/api/reports",
+        json={
+            "title": "OPD Prescription Photo",
+            "report_type": "clinical_note",
+            "summary": "Patient uploaded report before creating patient chart.",
+            "caregiver_visible": True,
+        },
+        headers=auth(patient_token),
+    )
+    assert rep.status_code == 201
+
+    patients_list = client.get("/api/patients", headers=auth(caregiver_token))
+    assert patients_list.status_code == 200
+    assert patients_list.get_json()["count"] == 1
+    assert patients_list.get_json()["patients"][0]["patient_id"] == patient_id
+
+    reports_list = client.get(
+        f"/api/reports?patient_id={patient_id}", headers=auth(caregiver_token)
+    )
+    assert reports_list.status_code == 200
+    assert reports_list.get_json()["count"] == 1
+    assert reports_list.get_json()["reports"][0]["title"] == "OPD Prescription Photo"
+

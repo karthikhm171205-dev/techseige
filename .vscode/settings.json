@@ -4,5 +4,6 @@
     "${workspaceFolder}",
     "${workspaceFolder}/backend"
   ],
+  "python.analysis.typeCheckingMode": "off",
   "css.lint.unknownAtRules": "ignore"
 }

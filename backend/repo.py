@@ -90,16 +90,28 @@ def serialize_user(doc):
     }
 
 
+def generate_health_card_id(user_id):
+    """Return a short portable Rural Health Card code for ``user_id`` (e.g. ``CB-1A2B3C``)."""
+    raw = str(user_id or "")
+    suffix = raw[-6:].upper() if len(raw) >= 6 else raw.upper().zfill(6)
+    return f"CB-{suffix}"
+
+
 def serialize_patient(doc):
     patient_id = oid_str(doc.get("user_id"))
     return {
         "id": patient_id,
         "patient_id": patient_id,
         "user_id": patient_id,
+        "health_card_id": doc.get("health_card_id") or generate_health_card_id(patient_id),
         "full_name": doc.get("full_name"),
         "date_of_birth": doc.get("date_of_birth"),
         "gender": doc.get("gender"),
         "phone": doc.get("phone"),
+        "village_town": doc.get("village_town"),
+        "district": doc.get("district"),
+        "phc_name": doc.get("phc_name"),
+        "preferred_language": doc.get("preferred_language", "en"),
         "address": doc.get("address"),
         "blood_group": doc.get("blood_group"),
         "emergency_contact": doc.get("emergency_contact"),

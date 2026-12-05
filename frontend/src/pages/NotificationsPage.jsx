@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Bell, Check, RefreshCw, Trash2 } from 'lucide-react'
 import api, { getErrorMessage } from '../api/client'
 import { useAuth } from '../context/AuthContext'
+import { useLanguage } from '../context/LanguageContext'
 import {
   EmptyState,
   ErrorBanner,
@@ -11,6 +12,7 @@ import {
 
 export default function NotificationsPage() {
   const { user, selectedPatientId } = useAuth()
+  const { t } = useLanguage()
   const [notifications, setNotifications] = useState([])
   const [reminders, setReminders] = useState([])
   const [loading, setLoading] = useState(true)
@@ -89,10 +91,8 @@ export default function NotificationsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Notifications &amp; Reminders</h1>
-          <p className="text-sm text-slate-600">
-            In-app upcoming, due, and overdue care alerts.
-          </p>
+          <h1 className="text-2xl font-bold text-slate-900">{t('notificationsTitle')}</h1>
+          <p className="text-sm text-slate-600">{t('notificationsSub')}</p>
         </div>
         <button
           type="button"
@@ -101,7 +101,7 @@ export default function NotificationsPage() {
           className="inline-flex items-center gap-2 rounded-xl bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-60"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${evaluating ? 'animate-spin' : ''}`} aria-hidden="true" />
-          Refresh Reminder Check
+          {t('refreshReminderBtn')}
         </button>
       </div>
 
@@ -110,7 +110,7 @@ export default function NotificationsPage() {
 
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
         <h2 className="mb-3 text-sm font-bold text-slate-900">
-          Live Schedule Evaluation ({reminders.length})
+          {t('liveEvalTitle')} ({reminders.length})
         </h2>
         {reminders.length === 0 ? (
           <p className="text-xs text-slate-500">
@@ -143,7 +143,7 @@ export default function NotificationsPage() {
 
       <section className="space-y-3">
         <h2 className="text-sm font-bold text-slate-900">
-          Saved Notifications ({notifications.length})
+          {t('savedNotificationsTitle')} ({notifications.length})
         </h2>
         {notifications.length === 0 ? (
           <EmptyState
@@ -174,7 +174,7 @@ export default function NotificationsPage() {
                     className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-700 hover:bg-teal-100"
                   >
                     <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                    Mark read
+                    {t('markReadBtn')}
                   </button>
                 )}
                 {note.status !== 'dismissed' && (

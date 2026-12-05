@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { CheckCircle2, ClipboardList, Plus } from 'lucide-react'
 import api, { getErrorMessage } from '../api/client'
 import { useAuth } from '../context/AuthContext'
+import { useLanguage } from '../context/LanguageContext'
 import { AttachmentGallery, PhotoUploadZone } from '../components/PhotoUploadZone'
 import {
   EmptyState,
@@ -12,6 +13,7 @@ import {
 
 export default function CarePlansPage() {
   const { user, selectedPatientId } = useAuth()
+  const { t } = useLanguage()
   const targetPatientId = user?.role === 'patient' ? user?.id : selectedPatientId
 
   const [plans, setPlans] = useState([])
@@ -29,15 +31,11 @@ export default function CarePlansPage() {
   })
 
   const loadPlans = useCallback(async () => {
-    if (!targetPatientId) {
-      setPlans([])
-      setLoading(false)
-      return
-    }
     setLoading(true)
     setError('')
     try {
-      const { data } = await api.get(`/care-plans?patient_id=${targetPatientId}`)
+      const query = targetPatientId ? `?patient_id=${targetPatientId}` : ''
+      const { data } = await api.get(`/care-plans${query}`)
       const list = data.care_plans || []
       setPlans(list)
       const detailEntries = await Promise.all(
@@ -115,7 +113,7 @@ export default function CarePlansPage() {
 
   if (loading) return <LoadingState label="Loading care plans..." />
 
-  if (!targetPatientId) {
+  if (!targetPatientId && plans.length === 0) {
     return (
       <EmptyState
         icon={ClipboardList}
@@ -128,10 +126,8 @@ export default function CarePlansPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Care Plans &amp; Follow-Ups</h1>
-        <p className="text-sm text-slate-600">
-          Coordinate recovery milestones, track follow-up tasks, and attach instruction sheets.
-        </p>
+        <h1 className="text-2xl font-bold text-slate-900">{t('plansTitle')}</h1>
+        <p className="text-sm text-slate-600">{t('plansSub')}</p>
       </div>
 
       <ErrorBanner message={error} onDismiss={() => setError('')} />
@@ -143,12 +139,12 @@ export default function CarePlansPage() {
       >
         <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
           <Plus className="h-4 w-4 text-teal-600" aria-hidden="true" />
-          Create Care Plan
+          {t('createPlanHeading')}
         </h2>
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label htmlFor="cp-title" className="mb-1 block text-xs font-semibold text-slate-700">
-              Plan title *
+              {t('planTitleLabel')} *
             </label>
             <input
               id="cp-title"
@@ -162,7 +158,7 @@ export default function CarePlansPage() {
           </div>
           <div>
             <label htmlFor="cp-desc" className="mb-1 block text-xs font-semibold text-slate-700">
-              Description
+              {t('planDescLabel')}
             </label>
             <input
               id="cp-desc"
@@ -175,7 +171,7 @@ export default function CarePlansPage() {
           </div>
           <div>
             <label htmlFor="cp-task" className="mb-1 block text-xs font-semibold text-slate-700">
-              Initial follow-up task (optional)
+              {t('followUpTaskLabel')}
             </label>
             <input
               id="cp-task"
@@ -188,7 +184,7 @@ export default function CarePlansPage() {
           </div>
           <div>
             <label htmlFor="cp-due" className="mb-1 block text-xs font-semibold text-slate-700">
-              Follow-up due date/time
+              {t('followUpDueLabel')}
             </label>
             <input
               id="cp-due"
@@ -214,7 +210,7 @@ export default function CarePlansPage() {
             disabled={saving}
             className="rounded-xl bg-gradient-to-r from-teal-600 to-sky-600 px-5 py-2.5 text-xs font-semibold text-white shadow-xs hover:opacity-95 disabled:opacity-60"
           >
-            {saving ? 'Saving...' : 'Create Care Plan'}
+            {saving ? t('saving') : t('createPlanBtn')}
           </button>
         </div>
       </form>
@@ -262,14 +258,14 @@ export default function CarePlansPage() {
                         className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        Complete Plan
+                        {t('completePlanBtn')}
                       </button>
                       <button
                         type="button"
                         onClick={() => updatePlanStatus(plan.id, 'archived')}
                         className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
                       >
-                        Archive
+                        {t('archiveBtn')}
                       </button>
                     </div>
                   )}
@@ -296,14 +292,14 @@ export default function CarePlansPage() {
                                 onClick={() => updateFollowUp(plan.id, task.id, 'completed')}
                                 className="rounded-md bg-emerald-600 px-2.5 py-1 font-medium text-white hover:bg-emerald-700"
                               >
-                                Complete
+                                {t('complete')}
                               </button>
                               <button
                                 type="button"
                                 onClick={() => updateFollowUp(plan.id, task.id, 'cancelled')}
                                 className="rounded-md border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-100"
                               >
-                                Cancel
+                                {t('cancel')}
                               </button>
                             </>
                           ) : (
@@ -312,7 +308,7 @@ export default function CarePlansPage() {
                               onClick={() => updateFollowUp(plan.id, task.id, 'pending')}
                               className="rounded-md border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-100"
                             >
-                              Reopen
+                              {t('reopenBtn')}
                             </button>
                           )}
                         </div>
