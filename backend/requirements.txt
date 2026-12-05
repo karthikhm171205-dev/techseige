@@ -4,3 +4,5 @@ Flask-JWT-Extended
 pymongo
 python-dotenv
 tzdata>=2024.1
+mongomock>=4.3.0
+vercel-blob>=0.6.2

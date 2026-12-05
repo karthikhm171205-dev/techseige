@@ -5,6 +5,7 @@ prescriptions, appointments, care plans, and patient records with strict
 server-side patient authorization on both upload and download.
 """
 
+import io
 import os
 from pathlib import Path
 from uuid import uuid4
@@ -13,6 +14,7 @@ from flask import Blueprint, current_app, jsonify, request, send_file
 from werkzeug.utils import secure_filename
 
 from api.common import bad_request, forbidden, not_found
+from database.blob_store import get_private_file, is_blob_enabled, put_private_file
 from repo import (
     can_access_patient,
     get_db,
@@ -109,12 +111,20 @@ def upload_file():
         return bad_request("Uploaded file exceeds the 5 MB limit")
 
     stored_name = f"{uuid4().hex}.{ext}"
-    dest = _upload_root() / stored_name
-    dest.write_bytes(raw_bytes)
-
     content_type = file.mimetype or CONTENT_TYPE_FALLBACK.get(
         ext, "application/octet-stream"
     )
+    use_blob = not current_app.config.get("UPLOAD_FOLDER") and is_blob_enabled()
+    if use_blob:
+        put_private_file(
+            f"carebridge/uploads/{stored_name}",
+            raw_bytes,
+            content_type[:120],
+        )
+    else:
+        dest = _upload_root() / stored_name
+        dest.write_bytes(raw_bytes)
+
     now = utcnow()
     doc = {
         "patient_user_id": patient_id,
@@ -122,6 +132,7 @@ def upload_file():
         "category": category,
         "filename": clean_name[:255],
         "stored_name": stored_name,
+        "storage": "vercel_blob" if use_blob else "local",
         "content_type": content_type[:120],
         "size_bytes": size_bytes,
         "created_at": now,
@@ -161,6 +172,16 @@ def download_file(upload_id):
             not bool(rep.get("caregiver_visible", True)) for rep in linked_reports
         ):
             return forbidden("This attachment belongs to a restricted report")
+
+    if doc.get("storage") == "vercel_blob" and is_blob_enabled():
+        raw_bytes = get_private_file(f"carebridge/uploads/{doc['stored_name']}")
+        if raw_bytes is None:
+            return not_found("Stored file is missing")
+        return send_file(
+            io.BytesIO(raw_bytes),
+            mimetype=doc.get("content_type", "application/octet-stream"),
+            download_name=doc.get("filename", "attachment"),
+        )
 
     path = _upload_root() / doc["stored_name"]
     if not path.is_file():

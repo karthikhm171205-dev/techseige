@@ -403,6 +403,7 @@ def test_missing_mongo_uri_returns_service_unavailable(monkeypatch):
 
     monkeypatch.delenv("MONGO_URI", raising=False)
     monkeypatch.delenv("MONGODB_URI", raising=False)
+    monkeypatch.delenv("BLOB_READ_WRITE_TOKEN", raising=False)
     reset_connection()
     try:
         app = create_app({"TESTING": True})
@@ -413,5 +414,76 @@ def test_missing_mongo_uri_returns_service_unavailable(monkeypatch):
         )
         assert response.status_code == 503
         assert response.get_json()["error"] == "database_unavailable"
+    finally:
+        reset_connection()
+
+
+def test_vercel_blob_fallback_persists_register_and_login_across_cold_starts(
+    monkeypatch,
+):
+    from types import SimpleNamespace
+    from vercel.blob import BlobNotFoundError
+
+    from app import create_app
+    from database import blob_store
+    from database.connection import reset_connection
+
+    storage = {}
+
+    def fake_get_blob(pathname, *, access):
+        assert access == "private"
+        if pathname not in storage:
+            raise BlobNotFoundError("not found")
+        return SimpleNamespace(body=storage[pathname])
+
+    def fake_put_blob(
+        pathname,
+        body,
+        *,
+        access,
+        content_type=None,
+        allow_overwrite=False,
+        cache_control_max_age=None,
+    ):
+        assert access == "private"
+        storage[pathname] = bytes(body)
+        return SimpleNamespace(url=f"https://blob.test/{pathname}")
+
+    monkeypatch.delenv("MONGO_URI", raising=False)
+    monkeypatch.delenv("MONGODB_URI", raising=False)
+    monkeypatch.setenv("BLOB_READ_WRITE_TOKEN", "vercel_blob_rw_test_token")
+    monkeypatch.setattr(blob_store.blob_sync, "get_blob", fake_get_blob)
+    monkeypatch.setattr(blob_store.blob_sync, "put_blob", fake_put_blob)
+
+    reset_connection()
+    try:
+        app1 = create_app({"TESTING": True})
+        c1 = app1.test_client()
+        reg = c1.post(
+            "/api/auth/register",
+            json={
+                "name": "Asha Devi",
+                "email": "asha.blob@example.test",
+                "password": "password123",
+                "role": "patient",
+            },
+        )
+        assert reg.status_code == 201, reg.get_json()
+        assert blob_store.DB_SNAPSHOT_PATH in storage
+
+        # Simulate a fresh Vercel serverless cold start with empty RAM
+        reset_connection()
+        app2 = create_app({"TESTING": True})
+        c2 = app2.test_client()
+        health = c2.get("/api/health").get_json()
+        assert health["database_configured"] is True
+        assert health["storage_backend"] == "vercel_blob"
+
+        logged_in = c2.post(
+            "/api/auth/login",
+            json={"email": "asha.blob@example.test", "password": "password123"},
+        )
+        assert logged_in.status_code == 200, logged_in.get_json()
+        assert logged_in.get_json()["token"]
     finally:
         reset_connection()

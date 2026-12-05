@@ -2,9 +2,10 @@
 
 import os
 
-from flask import Flask, jsonify
+from flask import Flask, jsonify, request
 from flask_cors import CORS
 from pymongo.errors import PyMongoError
+from vercel.blob import BlobError
 
 from api.appointments import appointments_bp
 from api.assistant import assistant_bp
@@ -16,7 +17,13 @@ from api.notifications import notifications_bp
 from api.patients import patients_bp
 from api.reports import reports_bp
 from api.uploads import uploads_bp
-from database.connection import DatabaseConfigurationError
+from database.blob_store import persist_blob_database, sync_blob_database
+from database.connection import (
+    DatabaseConfigurationError,
+    get_database_name,
+    get_storage_backend,
+    is_database_configured,
+)
 from security import init_security
 
 
@@ -44,6 +51,28 @@ def create_app(test_config=None):
     init_security(app)
     register_blueprints(app)
 
+    @app.before_request
+    def _sync_blob_before_api():
+        if (
+            app.config.get("DB") is None
+            and request.path.startswith("/api/")
+            and request.path != "/api/health"
+            and get_storage_backend() == "vercel_blob"
+        ):
+            sync_blob_database(get_database_name())
+
+    @app.after_request
+    def _persist_blob_after_mutation(response):
+        if (
+            app.config.get("DB") is None
+            and request.method in {"POST", "PUT", "PATCH", "DELETE"}
+            and request.path.startswith("/api/")
+            and response.status_code < 500
+            and get_storage_backend() == "vercel_blob"
+        ):
+            persist_blob_database(get_database_name())
+        return response
+
     @app.route("/api/health", methods=["GET"])
     def health():
         return (
@@ -51,9 +80,8 @@ def create_app(test_config=None):
                 {
                     "status": "ok",
                     "message": "CareBridge API is running",
-                    "database_configured": bool(
-                        os.getenv("MONGO_URI") or os.getenv("MONGODB_URI")
-                    ),
+                    "database_configured": is_database_configured(),
+                    "storage_backend": get_storage_backend(),
                 }
             ),
             200,
@@ -91,6 +119,7 @@ def create_app(test_config=None):
 
     @app.errorhandler(DatabaseConfigurationError)
     @app.errorhandler(PyMongoError)
+    @app.errorhandler(BlobError)
     def database_unavailable(_error):
         return (
             jsonify(
