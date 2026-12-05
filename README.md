@@ -2,6 +2,9 @@
 
 CareBridge is a full-stack care-continuity companion built primarily for **rural communities, Primary Health Centres (PHCs), Community Health Centres (CHCs), and government hospitals** where patient records are often paper-based, fragmented, or inaccessible across facilities.
 
+- **Live Deployment:** [https://carebridge-chi-six.vercel.app](https://carebridge-chi-six.vercel.app)
+- **Repository:** [https://github.com/karthikhm171205-dev/techseige](https://github.com/karthikhm171205-dev/techseige)
+
 > **Healthcare Safety Boundary:** CareBridge is a care-coordination tool only. It does **not** provide medical diagnosis, triage, treatment advice, or dosage recommendations.
 
 ---
@@ -28,7 +31,7 @@ See [docs/rural-impact-and-differentiation.md](docs/rural-impact-and-differentia
 - **Frontend:** React 19, Vite 6, Tailwind CSS 4, Axios, React Router, Lucide Icons (`frontend/`)
 - **Backend:** Python 3.14, Flask, Flask-JWT-Extended, Flask-CORS, Werkzeug (`backend/`)
 - **Database:** MongoDB with strict `$jsonSchema` validation & indexes (`backend/database/`)
-- **Deployment Config:** Vercel (`vercel.json`, `api/index.py`)
+- **Deployment Config:** Vercel Services (`vercel.json` routing `frontend/` SPA and `backend/app.py` Flask WSGI service)
 - **Testing:** `pytest` + `mongomock` (`backend/tests/`), `unittest` (`tests/`)
 
 ---
@@ -77,7 +80,7 @@ npm run dev
 
 ## Deploying to Vercel
 
-This repository includes [vercel.json](vercel.json), [api/index.py](api/index.py), and [requirements.txt](requirements.txt) for deploying the Vite frontend and Flask API together on Vercel.
+This repository uses **Vercel Services** ([vercel.json](vercel.json), [backend/app.py](backend/app.py), and [backend/requirements.txt](backend/requirements.txt)) to build and route the React/Vite frontend (`frontend/`) and Flask API (`backend/`, `/api/*`) together in a single deployment.
 
 Set the following **Environment Variables** in your Vercel project settings (using a cloud **MongoDB Atlas** connection string):
 
