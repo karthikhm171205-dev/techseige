@@ -51,7 +51,9 @@ def create_app(test_config=None):
                 {
                     "status": "ok",
                     "message": "CareBridge API is running",
-                    "database_configured": bool(os.getenv("MONGO_URI")),
+                    "database_configured": bool(
+                        os.getenv("MONGO_URI") or os.getenv("MONGODB_URI")
+                    ),
                 }
             ),
             200,

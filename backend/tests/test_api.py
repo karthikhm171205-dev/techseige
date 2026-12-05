@@ -402,6 +402,7 @@ def test_missing_mongo_uri_returns_service_unavailable(monkeypatch):
     from database.connection import reset_connection
 
     monkeypatch.delenv("MONGO_URI", raising=False)
+    monkeypatch.delenv("MONGODB_URI", raising=False)
     reset_connection()
     try:
         app = create_app({"TESTING": True})

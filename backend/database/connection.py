@@ -23,16 +23,12 @@ class DatabaseConfigurationError(RuntimeError):
     """Raised when required database configuration is missing or invalid."""
 
 
-def _required_env(name: str) -> str:
-    value = os.getenv(name)
-    if not value:
-        raise DatabaseConfigurationError(f"{name} environment variable is not set")
-    return value
-
-
 def get_mongo_uri() -> str:
     """Return the configured MongoDB connection string."""
-    return _required_env("MONGO_URI")
+    value = os.getenv("MONGO_URI") or os.getenv("MONGODB_URI")
+    if not value:
+        raise DatabaseConfigurationError("MONGO_URI environment variable is not set")
+    return value
 
 
 def get_database_name() -> str:
